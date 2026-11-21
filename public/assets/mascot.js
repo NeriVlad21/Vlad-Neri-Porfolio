@@ -2929,6 +2929,7 @@ export function initMascot() {
       </div>
     </header>
     <div id="mascot-messages" class="mascot-messages" role="log" aria-live="polite" aria-relevant="additions"></div>
+    <div id="mascot-chips-bar" class="mascot-chips-bar" role="group" aria-label="Suggested replies" hidden></div>
     <footer class="mascot-chat-footer">
       <form id="mascot-form" class="mascot-form" novalidate>
         <input id="mascot-input" class="mascot-input" type="text" autocomplete="off" maxlength="${MAX_INPUT_LENGTH}" placeholder="Ask about projects, HR, OJT, 2048..." aria-label="Message ${MASCOT_NAME}">
@@ -2963,6 +2964,7 @@ export function initMascot() {
   const domeGroup = trigger.querySelector(".mascot-dome-group");
   const statusDotEl = chat.querySelector("#mascot-status-dot");
   const messagesEl = chat.querySelector("#mascot-messages");
+  const chipsBarEl = chat.querySelector("#mascot-chips-bar");
   const newChatBtn = chat.querySelector("#mascot-new-chat-btn");
   const soundBtn = chat.querySelector("#mascot-sound-btn");
   const closeBtn = chat.querySelector("#mascot-close-btn");
@@ -3063,6 +3065,7 @@ export function initMascot() {
     if (!chatOpen || !isSheetMode()) {
       chat.style.removeProperty("--mascot-kb-offset");
       chat.style.removeProperty("--mascot-vv-height");
+      chat.classList.remove("is-keyboard-open");
       return;
     }
     const vv = window.visualViewport;
@@ -3070,7 +3073,8 @@ export function initMascot() {
     const layout = computeChatViewportLayout(window.innerHeight, vv.height, vv.offsetTop);
     chat.style.setProperty("--mascot-kb-offset", `${layout.keyboardOffset}px`);
     chat.style.setProperty("--mascot-vv-height", `${layout.visualHeight}px`);
-    scrollMessagesToBottom({ smooth: false });
+    chat.classList.toggle("is-keyboard-open", layout.keyboardOffset > 0);
+    scrollMessagesToBottom({ smooth: false, force: layout.keyboardOffset > 0 });
   };
 
   const clearReactionAnimation = () => {
@@ -3197,19 +3201,87 @@ export function initMascot() {
     }, ANNOYANCE_WINDOW_MS);
   };
 
+  let shouldStickToBottom = true;
+  let scrollRafId1 = 0;
+  let scrollRafId2 = 0;
+  let scrollSettleTimer = 0;
+
   const isMessagesAtBottom = () => {
     if (!messagesEl) return true;
     return messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight <= 24;
   };
 
-  const scrollMessagesToBottom = ({ smooth = false } = {}) => {
-    if (!messagesEl) return;
-    if (smooth && !reducedMotion && typeof messagesEl.scrollTo === "function") {
-      messagesEl.scrollTo({ top: messagesEl.scrollHeight, behavior: "smooth" });
-    } else {
-      messagesEl.scrollTop = messagesEl.scrollHeight;
+  const cancelPendingScrollRaf = () => {
+    if (scrollRafId1) {
+      window.cancelAnimationFrame(scrollRafId1);
+      scrollRafId1 = 0;
+    }
+    if (scrollRafId2) {
+      window.cancelAnimationFrame(scrollRafId2);
+      scrollRafId2 = 0;
+    }
+    if (scrollSettleTimer) {
+      window.clearTimeout(scrollSettleTimer);
+      scrollSettleTimer = 0;
     }
   };
+
+  const applyBottomScroll = (smooth) => {
+    if (!messagesEl) return;
+    const targetTop = Math.max(0, messagesEl.scrollHeight - messagesEl.clientHeight);
+    if (smooth && !reducedMotion && typeof messagesEl.scrollTo === "function") {
+      messagesEl.scrollTo({ top: targetTop, behavior: "smooth" });
+    } else {
+      messagesEl.scrollTop = targetTop;
+    }
+  };
+
+  const scrollMessagesToBottom = ({ smooth = false, force = true } = {}) => {
+    if (!messagesEl) return;
+    if (force) shouldStickToBottom = true;
+    cancelPendingScrollRaf();
+    if (!smooth || reducedMotion) {
+      applyBottomScroll(false);
+    }
+    scrollRafId1 = window.requestAnimationFrame(() => {
+      scrollRafId1 = 0;
+      scrollRafId2 = window.requestAnimationFrame(() => {
+        scrollRafId2 = 0;
+        applyBottomScroll(smooth);
+        if (smooth && !reducedMotion) {
+          scrollSettleTimer = window.setTimeout(() => {
+            scrollSettleTimer = 0;
+            if (chatOpen && shouldStickToBottom) {
+              applyBottomScroll(false);
+            }
+          }, 260);
+        }
+      });
+    });
+  };
+
+  if (messagesEl) {
+    messagesEl.addEventListener(
+      "scroll",
+      () => {
+        if (!scrollRafId1 && !scrollRafId2) {
+          shouldStickToBottom = isMessagesAtBottom();
+        }
+      },
+      { passive: true }
+    );
+
+    if (typeof window.ResizeObserver === "function") {
+      const messagesResizeObserver = new window.ResizeObserver(() => {
+        if (!chatOpen || !shouldStickToBottom) return;
+        scrollMessagesToBottom({ smooth: false, force: false });
+      });
+      messagesResizeObserver.observe(messagesEl);
+      if (chipsBarEl) {
+        messagesResizeObserver.observe(chipsBarEl);
+      }
+    }
+  }
 
   const scrollToSection = (sectionId, fallbackUrl) => {
     const target = document.getElementById(sectionId);
@@ -3321,11 +3393,10 @@ export function initMascot() {
     }
   };
 
-  const removeOldInlineChips = () => {
-    const oldGroups = messagesEl.querySelectorAll(".mascot-inline-chips");
-    for (const group of oldGroups) {
-      group.remove();
-    }
+  const clearChipsBar = () => {
+    if (!chipsBarEl) return;
+    chipsBarEl.textContent = "";
+    chipsBarEl.hidden = true;
   };
 
   const syncSendAvailability = () => {
@@ -3333,7 +3404,7 @@ export function initMascot() {
     const locked = isBusy || remaining > 0;
     if (inputEl) inputEl.disabled = isBusy;
     if (sendBtn) sendBtn.disabled = locked;
-    const activeChips = messagesEl.querySelectorAll(".mascot-chip");
+    const activeChips = chipsBarEl ? chipsBarEl.querySelectorAll(".mascot-chip") : [];
     for (const chip of activeChips) chip.disabled = locked;
     if (!isBusy && remaining > 0) {
       clearTimeout(cooldownTimer);
@@ -3341,27 +3412,31 @@ export function initMascot() {
     }
   };
 
-  const renderInlineChips = (chips) => {
-    removeOldInlineChips();
-    if (!Array.isArray(chips) || chips.length === 0) return;
+  const renderChipsBar = (chips) => {
+    if (!chipsBarEl) return;
+    chipsBarEl.textContent = "";
 
-    const group = document.createElement("div");
-    group.className = "mascot-inline-chips";
-    group.setAttribute("role", "group");
-    group.setAttribute("aria-label", "Suggested replies");
+    const trimmedChips = Array.isArray(chips)
+      ? chips.map((label) => String(label || "").trim()).filter(Boolean).slice(0, 3)
+      : [];
 
-    const trimmedChips = chips.slice(0, 3);
+    if (trimmedChips.length === 0) {
+      chipsBarEl.hidden = true;
+      scrollMessagesToBottom({ smooth: false });
+      return;
+    }
+
     trimmedChips.forEach((label, idx) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "mascot-chip";
-      btn.textContent = String(label);
+      btn.textContent = label;
       btn.addEventListener("click", () => {
         if (isBusy || Date.now() - lastSentAt < SEND_COOLDOWN_MS) return;
-        sendUserMessage(String(label));
+        sendUserMessage(label);
       });
       btn.addEventListener("keydown", (e) => {
-        const siblings = Array.from(group.querySelectorAll(".mascot-chip"));
+        const siblings = Array.from(chipsBarEl.querySelectorAll(".mascot-chip"));
         if (e.key === "ArrowRight") {
           e.preventDefault();
           siblings[(idx + 1) % siblings.length]?.focus();
@@ -3370,17 +3445,18 @@ export function initMascot() {
           siblings[(idx - 1 + siblings.length) % siblings.length]?.focus();
         }
       });
-      group.appendChild(btn);
+      chipsBarEl.appendChild(btn);
     });
 
-    messagesEl.appendChild(group);
+    chipsBarEl.hidden = false;
     syncSendAvailability();
+    scrollMessagesToBottom({ smooth: false });
   };
 
   const appendMessageDom = (role, text, { instant = false, animate = true, chips = null } = {}) => {
     const wasAtBottom = isMessagesAtBottom();
     if (role === "user") {
-      removeOldInlineChips();
+      clearChipsBar();
     }
 
     const row = document.createElement("div");
@@ -3399,8 +3475,8 @@ export function initMascot() {
     row.appendChild(bodyEl);
     messagesEl.appendChild(row);
 
-    if (role === "assistant" && Array.isArray(chips) && chips.length > 0) {
-      renderInlineChips(chips);
+    if (role === "assistant" && Array.isArray(chips)) {
+      renderChipsBar(chips);
     }
 
     scrollMessagesToBottom({ smooth: !instant && wasAtBottom });
@@ -3421,6 +3497,7 @@ export function initMascot() {
 
   const seedFreshWelcome = () => {
     messagesEl.textContent = "";
+    clearChipsBar();
     const welcomeText = formatDroidLine(
       "Bweeep-boop-whirr!",
       `I'm ${MASCOT_NAME}, Vlad's astromech guide! Ask me about his 11 shipped builds, HR & OJT questions, or the 2048 game—want to start with his flagship projects?`
@@ -3442,6 +3519,7 @@ export function initMascot() {
   // Restore session conversation or seed fresh welcome
   if (state.history.length > 0) {
     messagesEl.textContent = "";
+    clearChipsBar();
     state.history.forEach((entry, idx) => {
       const isLastAssistant = entry.role === "assistant" && idx === state.history.length - 1;
       const fallbackChips = state.declineCount >= 3
@@ -3494,6 +3572,7 @@ export function initMascot() {
     trigger.setAttribute("aria-expanded", "false");
     chat.style.removeProperty("--mascot-kb-offset");
     chat.style.removeProperty("--mascot-vv-height");
+    chat.classList.remove("is-keyboard-open");
     syncClearance();
     if (restoreFocus) trigger.focus();
   };
@@ -3511,6 +3590,7 @@ export function initMascot() {
   };
 
   const appendTypingIndicator = () => {
+    clearChipsBar();
     const row = document.createElement("div");
     row.className = "mascot-msg mascot-msg-assistant mascot-msg-typing";
     row.setAttribute("aria-label", `${MASCOT_NAME} is beeping`);
@@ -3844,9 +3924,20 @@ export function initMascot() {
 
   inputEl.addEventListener("focus", () => {
     syncChatViewport();
+    scrollMessagesToBottom({ smooth: false });
     window.setTimeout(() => {
       syncChatViewport();
       scrollMessagesToBottom({ smooth: false });
+    }, 180);
+    window.setTimeout(() => {
+      syncChatViewport();
+      scrollMessagesToBottom({ smooth: false });
+    }, 360);
+  });
+
+  inputEl.addEventListener("blur", () => {
+    window.setTimeout(() => {
+      syncChatViewport();
     }, 180);
   });
 

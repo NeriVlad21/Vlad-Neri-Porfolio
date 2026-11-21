@@ -4112,8 +4112,7 @@ body.light-mode .contact-success-icon {
     .mascot-msg-bubble,
     .mascot-msg-beep,
     .mascot-msg-label,
-    .mascot-reply-action,
-    .mascot-chip {
+    .mascot-reply-action {
         font-size: 0.875rem !important;
     }
 
@@ -4157,7 +4156,6 @@ body.light-mode .contact-success-icon {
     .thread-item,
     .sidebar-game-btn,
     .stack-project-pill,
-    .mascot-chip,
     .mascot-reply-action {
         min-height: 44px;
         min-width: 44px;
@@ -5916,12 +5914,12 @@ body.light-mode .mascot-bubble {
     70% { transform: scale(1.2); opacity: 0.5; filter: hue-rotate(60deg) brightness(1.75); }
 }
 
-/* Desktop Chat Window: 3 fixed zones (header, scrollable messages, fixed footer) */
+/* Desktop Chat Window: fixed header, scrollable messages, fixed chips bar, fixed input footer */
 .mascot-chat {
     width: 340px;
     max-width: calc(100vw - 32px);
-    height: min(460px, 70dvh, calc(100dvh - 216px));
-    max-height: min(70dvh, calc(100dvh - 216px));
+    height: min(500px, 70dvh, calc(100dvh - 140px));
+    max-height: min(70dvh, calc(100dvh - 140px));
     border-radius: 20px;
     background: var(--surface);
     border: 1px solid var(--border-strong);
@@ -6103,7 +6101,7 @@ body.light-mode .mascot-bubble {
     overflow-y: auto;
     overflow-x: hidden;
     margin-right: 4px;
-    padding: 16px 14px;
+    padding: 16px 14px 22px;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -6113,14 +6111,14 @@ body.light-mode .mascot-bubble {
         to bottom,
         transparent 0px,
         #000 14px,
-        #000 calc(100% - 14px),
+        #000 calc(100% - 12px),
         transparent 100%
     );
     mask-image: linear-gradient(
         to bottom,
         transparent 0px,
         #000 14px,
-        #000 calc(100% - 14px),
+        #000 calc(100% - 12px),
         transparent 100%
     );
 }
@@ -6291,44 +6289,51 @@ body.light-mode .mascot-bubble {
     }
 }
 
-/* Inline contextual suggestion chips rendered under the latest droid message only */
-.mascot-inline-chips {
+/* Fixed contextual suggestion chips bar (outside message scroll, max 2 rows, never scrolls) */
+.mascot-chips-bar {
+    flex: 0 0 auto;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
-    max-width: 96%;
-    padding: 0 2px 2px;
+    align-content: flex-start;
+    gap: 5px;
+    padding: 5px 12px;
+    max-height: 88px;
     overflow: hidden;
+    border-top: 1px solid var(--border-hairline);
+    background: rgba(10, 16, 30, 0.24);
 }
 
-/* Fixed bottom zone: input bar */
+.mascot-chips-bar[hidden] {
+    display: none;
+}
+
+/* Fixed bottom zone: input bar (never scrolls) */
 .mascot-chat-footer {
     flex: 0 0 auto;
+    overflow: hidden;
     border-top: 1px solid var(--border-hairline);
     background: rgba(10, 16, 30, 0.36);
 }
 
-.mascot-chips {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    padding: 8px 12px 6px;
-    overflow: hidden;
-}
-
 .mascot-chip {
-    padding: 5px 10px;
+    min-height: 36px;
+    max-width: 100%;
+    padding: 6px 10px;
     border-radius: 999px;
     border: 1px solid rgba(107, 159, 240, 0.34);
     background: var(--accent-soft);
     color: var(--text-main);
     font-family: var(--font-sans);
-    font-size: 0.72rem;
+    font-size: 0.74rem;
     font-weight: 600;
-    line-height: 1.25;
+    line-height: 1.2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     cursor: pointer;
     transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
 }
@@ -6356,6 +6361,7 @@ body.light-mode .mascot-bubble {
     align-items: center;
     gap: 8px;
     padding: 10px 12px;
+    overflow: hidden;
 }
 
 .mascot-input {
@@ -6425,6 +6431,10 @@ body.light-mode .mascot-chat-footer {
     background: rgba(37, 67, 119, 0.06);
 }
 
+body.light-mode .mascot-chips-bar {
+    background: rgba(37, 67, 119, 0.04);
+}
+
 body.light-mode .mascot-msg-assistant .mascot-msg-bubble {
     background: rgba(37, 67, 119, 0.07);
 }
@@ -6489,6 +6499,10 @@ body.light-mode .mascot-reply-action:focus-visible {
         padding-left: env(safe-area-inset-left, 0px);
         padding-right: env(safe-area-inset-right, 0px);
     }
+
+    .mascot-chat.is-keyboard-open {
+        padding-bottom: 0;
+    }
 }
 
 @media (max-height: 500px) and (min-width: 560px) {
@@ -6506,15 +6520,17 @@ body.light-mode .mascot-reply-action:focus-visible {
     }
 
     .mascot-messages {
-        padding: 10px 12px;
+        padding: 12px 12px 18px;
     }
 
-    .mascot-chips {
-        padding: 6px 10px 4px;
+    .mascot-chips-bar {
+        padding: 4px 10px;
+        gap: 5px;
+        max-height: 86px;
     }
 
     .mascot-form {
-        padding: 4px 10px 8px;
+        padding: 6px 10px 8px;
     }
 }
 
