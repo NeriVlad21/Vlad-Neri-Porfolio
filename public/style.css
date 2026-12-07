@@ -4319,6 +4319,315 @@ body.light-mode .contact-success-icon {
 }
 
 /* =========================================================================
+   2026 PORTFOLIO UX REFINEMENT
+   A quieter, more professional visual system with clearer hierarchy.
+   ========================================================================= */
+:root {
+    --content-max: 1180px;
+    --surface: rgba(13, 21, 36, 0.76);
+    --border-hairline: rgba(244, 246, 250, 0.1);
+    --border-strong: rgba(147, 187, 246, 0.3);
+}
+
+body {
+    background-image: linear-gradient(180deg, rgba(13, 21, 36, 0.18), transparent 38rem);
+}
+
+body.has-llm-cursor,
+body.has-llm-cursor a,
+body.has-llm-cursor button,
+body.has-llm-cursor select,
+body.has-llm-cursor [role="button"] {
+    cursor: revert !important;
+}
+
+.llm-cursor {
+    display: none !important;
+}
+
+#starfield {
+    opacity: 0.52;
+}
+
+:where(a, button, input, textarea, select, [tabindex]):focus-visible {
+    outline: 3px solid var(--accent-navy-light);
+    outline-offset: 4px;
+}
+
+.top-bar {
+    min-height: calc(72px + env(safe-area-inset-top, 0px));
+    padding-right: calc(max(36px, (100vw - var(--content-max)) / 2) + env(safe-area-inset-right, 0px));
+    padding-left: calc(max(36px, (100vw - var(--content-max)) / 2) + env(safe-area-inset-left, 0px));
+    background: rgba(7, 8, 11, 0.78);
+    backdrop-filter: blur(18px) saturate(135%);
+    -webkit-backdrop-filter: blur(18px) saturate(135%);
+}
+
+.top-bar-brand {
+    font-size: 1.48rem;
+}
+
+.top-bar-nav {
+    gap: 26px;
+}
+
+.top-bar-nav a:not(.top-bar-cta) {
+    font-size: 0.9rem;
+}
+
+.top-bar-cta,
+.btn-3d,
+.btn-flat {
+    border-radius: 12px;
+}
+
+.content-stream {
+    padding-top: 24px;
+}
+
+.portfolio-section {
+    padding-block: 72px;
+}
+
+.about-hero-section {
+    padding: 42px;
+    border: 1px solid var(--border-hairline);
+    border-radius: 28px;
+    background:
+        linear-gradient(135deg, rgba(22, 41, 74, 0.62), rgba(9, 16, 29, 0.72) 54%, rgba(7, 8, 11, 0.56));
+    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.24);
+    overflow: hidden;
+}
+
+body.light-mode .about-hero-section {
+    background: linear-gradient(135deg, #ffffff, #edf3fb 58%, #f7f9fc);
+    box-shadow: 0 28px 72px rgba(15, 26, 46, 0.1);
+}
+
+.about-hero-split {
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: clamp(36px, 6vw, 72px);
+}
+
+.hero-portrait-frame {
+    width: 280px;
+    height: 320px;
+    border-radius: 22px;
+    border-width: 1px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.36);
+}
+
+.hero-portrait-frame img {
+    object-position: center 12%;
+    transform: none;
+}
+
+.hero-left-subtitle {
+    margin: 18px 0 16px;
+    font-size: 0.9rem;
+}
+
+.hero-cta-row {
+    gap: 12px;
+}
+
+.hero-cta-row .btn-3d,
+.hero-cta-row .btn-flat {
+    padding: 12px 17px;
+}
+
+.about-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 14px;
+    letter-spacing: 0.12em;
+}
+
+.availability-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: #34d399;
+    box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.12);
+}
+
+.hero-name-display {
+    max-width: 13ch;
+    margin-bottom: 18px;
+    font-size: clamp(2.5rem, 5vw, 4.5rem);
+    line-height: 0.98;
+}
+
+.role-marquee-divider {
+    margin-bottom: 20px;
+}
+
+.about-editorial-quote {
+    max-width: 61ch;
+    font-family: var(--font-body);
+    font-style: normal;
+    font-size: 1.02rem;
+    line-height: 1.72;
+}
+
+.hero-specs-inline {
+    gap: 22px;
+    padding-top: 20px;
+}
+
+.metrics-strip {
+    margin-top: 36px;
+    border-radius: 16px;
+    background: rgba(7, 8, 11, 0.3);
+}
+
+body.light-mode .metrics-strip {
+    background: rgba(255, 255, 255, 0.7);
+}
+
+.metric-cell {
+    align-items: flex-start;
+    padding: 24px;
+    text-align: left;
+}
+
+.metric-value {
+    color: var(--accent-navy-light);
+}
+
+.section-header-split,
+.stack-header-split {
+    margin-bottom: 36px;
+}
+
+.editorial-heading {
+    font-size: clamp(2rem, 4vw, 3.25rem);
+}
+
+.vault-grid {
+    gap: 24px;
+}
+
+.vault-card {
+    border-radius: 18px;
+    padding: 14px;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.14);
+}
+
+.vault-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 24px 56px rgba(0, 0, 0, 0.22);
+}
+
+.vault-preview-box,
+.vault-fallback-box {
+    border-radius: 12px;
+}
+
+.contact-center-section {
+    padding: 72px 24px;
+    border: 1px solid var(--border-hairline);
+    border-radius: 28px;
+    background: linear-gradient(180deg, rgba(22, 41, 74, 0.28), rgba(13, 21, 36, 0.45));
+}
+
+.contact-form-centered {
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.24);
+}
+
+.about-portrait-card {
+    border-radius: 20px;
+}
+
+.about-portrait-card img {
+    object-position: center 10%;
+}
+
+@media (max-width: 1023px) {
+    .top-bar {
+        padding-right: calc(62px + env(safe-area-inset-right, 0px));
+        padding-left: calc(24px + env(safe-area-inset-left, 0px));
+    }
+
+    .about-hero-section {
+        padding: 36px;
+    }
+
+    .hero-name-display {
+        max-width: 16ch;
+    }
+
+    .metric-cell {
+        align-items: center;
+        text-align: center;
+    }
+}
+
+@media (max-width: 767px) {
+    .top-bar {
+        min-height: calc(64px + env(safe-area-inset-top, 0px));
+        padding-right: calc(54px + env(safe-area-inset-right, 0px));
+        padding-left: calc(16px + env(safe-area-inset-left, 0px));
+    }
+
+    .content-stream {
+        padding: 12px 14px 52px;
+    }
+
+    .portfolio-section {
+        padding-block: 52px;
+    }
+
+    .about-hero-section {
+        padding: 28px 20px;
+        border-radius: 22px;
+    }
+
+    .about-hero-split {
+        gap: 30px;
+    }
+
+    .hero-portrait-frame {
+        width: min(260px, 78vw);
+        height: min(300px, 90vw);
+    }
+
+    .hero-name-display {
+        font-size: clamp(2.35rem, 12vw, 3.3rem);
+    }
+
+    .hero-cta-row .btn-3d,
+    .hero-cta-row .btn-flat {
+        flex: 1 1 150px;
+        justify-content: center;
+    }
+
+    .contact-center-section {
+        padding: 48px 16px;
+        border-radius: 22px;
+    }
+}
+
+@media (max-width: 479px) {
+    .metrics-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .metric-cell {
+        border-right: 1px solid var(--border-hairline);
+    }
+
+    .metric-cell:nth-child(2n) {
+        border-right: none;
+    }
+
+    .metric-cell:nth-last-child(-n + 2) {
+        border-bottom: none;
+    }
+}
+
+/* =========================================================================
    MINI CASE STUDY STRUCTURED BLOCKS INSIDE PROJECT MODAL
    ========================================================================= */
 .case-study-grid {
