@@ -165,6 +165,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const canvas = document.getElementById('starfield');
   const progressBar = document.getElementById('scroll-progress-bar');
   let activeBgTheme = SECTION_THEMES.about;
+  let triggerHyperspeed = () => {};
 
   const updateScrollProgress = () => {
     if (!progressBar) return;
@@ -185,6 +186,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let rafId = null;
     let currentSpeed = activeBgTheme.speed;
     let warpOpacity = body.classList.contains('about-page') ? 0.25 : 1;
+    let hyperspeedBoost = reducedMotion ? 0 : 12;
+    let pixelRatio = 1;
 
     const createWarpStar = () => ({
       x: (Math.random() - 0.5) * width * 1.75,
@@ -197,10 +200,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const createAmbientStar = () => ({
       x: Math.random() * width,
       y: Math.random() * height,
-      r: 0.75 + Math.random() * 1.65,
-      vy: 0.14 + Math.random() * 0.28,
+      r: 0.55 + Math.random() * 1.55,
+      vx: (Math.random() - 0.5) * 0.08,
+      vy: 0.08 + Math.random() * 0.2,
       twinkle: Math.random() * Math.PI * 2,
       navyTint: Math.random() > 0.68,
+      layer: 0.45 + Math.random() * 0.55,
     });
 
     const initCanvas = () => {
@@ -208,10 +213,19 @@ document.addEventListener('DOMContentLoaded', () => {
       height = window.innerHeight;
       cx = width * 0.54;
       cy = height * 0.44;
-      canvas.width = width;
-      canvas.height = height;
-      warpStars = Array.from({ length: 118 }, createWarpStar);
-      ambientStars = Array.from({ length: 105 }, createAmbientStar);
+      pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * pixelRatio);
+      canvas.height = Math.round(height * pixelRatio);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      const densityScale = Math.min(1.35, Math.max(0.75, (width * height) / 1100000));
+      warpStars = Array.from({ length: Math.round(92 * densityScale) }, createWarpStar);
+      ambientStars = Array.from({ length: Math.round(148 * densityScale) }, createAmbientStar);
+    };
+
+    triggerHyperspeed = (strength = 10) => {
+      if (!reducedMotion) hyperspeedBoost = Math.max(hyperspeedBoost, strength);
     };
 
     const drawFrame = (timestamp = 0) => {
@@ -226,43 +240,59 @@ document.addEventListener('DOMContentLoaded', () => {
         const isLight = body.classList.contains('light-mode');
         const focal = 460;
         const scrollDriftY = window.scrollY * 0.045;
-        const targetWarp = activeBgTheme.mode === 'hyperspace' ? 1 : 0.18;
+        const targetWarp = activeBgTheme.mode === 'hyperspace' ? 0.38 : 0.04;
 
         currentSpeed += (activeBgTheme.speed - currentSpeed) * 0.08;
         warpOpacity += (targetWarp - warpOpacity) * 0.07;
+        hyperspeedBoost *= 0.93;
+        if (hyperspeedBoost < 0.04) hyperspeedBoost = 0;
 
-        const dotWeight = 1 - warpOpacity * 0.65;
+        const dotWeight = Math.max(0.24, activeBgTheme.starMix - warpOpacity * 0.28);
         if (dotWeight > 0.05) {
           for (const d of ambientStars) {
             if (!reducedMotion) {
-              d.y -= d.vy;
-              d.twinkle += 0.035;
+              d.x += d.vx * d.layer;
+              d.y -= d.vy * d.layer;
+              d.twinkle += 0.018 + d.layer * 0.018;
               if (d.y < -4) {
                 d.y = height + 4;
                 d.x = Math.random() * width;
               }
+              if (d.x < -4) d.x = width + 4;
+              if (d.x > width + 4) d.x = -4;
             }
-            const alpha = (0.28 + 0.48 * (0.5 + 0.5 * Math.sin(d.twinkle))) * dotWeight;
+            const alpha = (0.2 + 0.46 * (0.5 + 0.5 * Math.sin(d.twinkle))) * dotWeight * d.layer;
             if (d.navyTint) {
               ctx.fillStyle = isLight
-                ? `rgba(28, 53, 94, ${alpha * 0.55})`
-                : `rgba(116, 159, 224, ${alpha * 0.72})`;
+                ? `rgba(28, 53, 94, ${alpha * 0.66})`
+                : `rgba(116, 159, 224, ${alpha * 0.8})`;
             } else {
               ctx.fillStyle = isLight
-                ? `rgba(10, 12, 16, ${alpha * 0.35})`
+                ? `rgba(10, 12, 16, ${alpha * 0.28})`
                 : `rgba(244, 246, 250, ${alpha})`;
             }
             ctx.beginPath();
             ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
             ctx.fill();
+
+            if (d.r > 1.45 && alpha > 0.22) {
+              ctx.fillStyle = isLight
+                ? `rgba(37, 67, 119, ${alpha * 0.08})`
+                : `rgba(147, 187, 246, ${alpha * 0.12})`;
+              ctx.beginPath();
+              ctx.arc(d.x, d.y, d.r * 3.1, 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
         }
 
-        if (warpOpacity > 0.08) {
+        const visibleWarp = Math.max(warpOpacity, Math.min(1, hyperspeedBoost / 8));
+        if (visibleWarp > 0.025) {
           for (const s of warpStars) {
             if (!reducedMotion) {
-              s.pz = s.z + 6.5;
-              s.z -= currentSpeed;
+              const frameSpeed = currentSpeed + hyperspeedBoost;
+              s.pz = s.z + 5 + frameSpeed * 1.55;
+              s.z -= frameSpeed;
               if (s.z < 30) {
                 Object.assign(s, createWarpStar());
                 s.z = 980;
@@ -280,7 +310,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (sx < -40 || sx > width + 40 || sy < -40 || sy > height + 40) continue;
 
             const depthRatio = Math.max(0.08, 1 - s.z / 1000);
-            const alpha = (isLight ? 0.25 : 0.72) * depthRatio * warpOpacity;
+            const alpha = (isLight ? 0.3 : 0.72) * depthRatio * visibleWarp;
 
             ctx.strokeStyle =
               s.seed > 0.72
@@ -291,7 +321,7 @@ document.addEventListener('DOMContentLoaded', () => {
                   ? `rgba(10, 12, 16, ${alpha * 0.45})`
                   : `rgba(244, 246, 250, ${alpha * 0.85})`;
 
-            ctx.lineWidth = Math.max(0.85, depthRatio * 1.95);
+            ctx.lineWidth = Math.max(0.65, depthRatio * (1.35 + Math.min(1.4, hyperspeedBoost * 0.08)));
             ctx.beginPath();
             ctx.moveTo(px, py);
             ctx.lineTo(sx, sy);
@@ -562,8 +592,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const applySectionBackgroundMode = (sectionId) => {
     const theme = SECTION_THEMES[sectionId] || SECTION_THEMES.about;
+    const previousMode = activeBgTheme.mode;
     activeBgTheme = theme;
     body.setAttribute('data-active-section', sectionId);
+    if (theme.mode !== previousMode) triggerHyperspeed(9);
   };
 
   const setActiveThread = (sectionId) => {

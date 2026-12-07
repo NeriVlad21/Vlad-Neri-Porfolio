@@ -261,12 +261,12 @@ export const TECH_STACK_NODES = [
 ];
 
 export const SECTION_THEMES = {
-  about: { speed: 1.37, starMix: 0.55, mode: 'hyperspace' },
-  'tech-stack': { speed: 1.89, starMix: 0.65, mode: 'hyperspace' },
-  projects: { speed: 0.95, starMix: 0.8, mode: 'vladgpt' },
-  experience: { speed: 1.15, starMix: 0.75, mode: 'vladgpt' },
-  education: { speed: 0.85, starMix: 0.7, mode: 'vladgpt' },
-  contact: { speed: 0.78, starMix: 0.88, mode: 'vladgpt' },
+  about: { speed: 1.32, starMix: 0.7, mode: 'hyperspace' },
+  'tech-stack': { speed: 1.45, starMix: 0.75, mode: 'hyperspace' },
+  projects: { speed: 0.38, starMix: 0.92, mode: 'vladgpt' },
+  experience: { speed: 0.44, starMix: 0.9, mode: 'vladgpt' },
+  education: { speed: 0.34, starMix: 0.94, mode: 'vladgpt' },
+  contact: { speed: 0.3, starMix: 0.96, mode: 'vladgpt' },
 };
 
 export const PROJECTS = [
