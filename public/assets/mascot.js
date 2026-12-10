@@ -1,9 +1,9 @@
-export const MASCOT_NAME = "R2-D2";
+export const MASCOT_NAME = "VLD-1";
 export const CHAT_API_URL = "https://vlad-r2d2-chat.mereziko.workers.dev";
 
 /**
  * Fill in any field below with Vlad's own confirmed wording.
- * When a field is null, R2-D2 will never invent an answer — it explains that
+ * When a field is null, VLD-1 will never invent an answer — it explains that
  * Vlad prefers to answer personally and offers the contact form.
  */
 export const VLAD_CONFIRMED = {
@@ -30,7 +30,7 @@ const MAX_STORED_HISTORY = 20;
 const MAX_API_HISTORY = 8;
 const MAX_RECENT_REPLIES = 8;
 const CONTACT_MENTION_COOLDOWN = 5;
-const SESSION_STORAGE_KEY = "vlad_r2d2_chat_state_v2";
+const SESSION_STORAGE_KEY = "vlad_vld1_chat_state_v3";
 const ALLOWED_ACTION_TYPES = new Set([
   "show_projects",
   "open_project",
@@ -1469,7 +1469,7 @@ const AGREE_RE = /^(?:okay|ok|k|yes|yep|yeah|yup|sure|agreed|agree|sounds good|g
 const DECLINE_RE = /^(?:no|nope|nah|not now|later|maybe later|pass|skip|no thanks|no thank you|i'm good|im good|never mind|nevermind|hindi|dili|ayoko|wag|wag na|huwag|hindi muna|pass muna)[!.,?]*$/i;
 const THANKS_RE = /\b(thanks|thank you|thx|ty|tysm|salamat|maraming salamat|appreciate it)\b/i;
 const GOODBYE_RE = /^(?:bye|goodbye|good bye|see ya|see you|cya|take care|paalam|babye|signing off|gotta go)[!.,?\s]*$/i;
-const GREETING_RE = /^(?:hi|hello|hey|yo|sup|hola|kumusta|kamusta|good\s+(?:morning|afternoon|evening)|greetings|howdy)(?:\s+(?:r2|r2-d2|droid|there))?[!.,?\s]*$/i;
+const GREETING_RE = /^(?:hi|hello|hey|yo|sup|hola|kumusta|kamusta|good\s+(?:morning|afternoon|evening)|greetings|howdy)(?:\s+(?:vld-?1|r2|r2-d2|droid|there))?[!.,?\s]*$/i;
 const HELP_RE = /\b(what can you do|what do you do|how can you help|help me|your commands|capabilities|options)\b/i;
 const CONFUSED_RE = /\b(i don't understand|i dont understand|confused|what do you mean|huh\??|make sense|clarify)\b/i;
 const REPEAT_RE = /\b(repeat that|say that again|pardon|come again|what did you say)\b/i;
@@ -2415,7 +2415,9 @@ export async function fetchWorkerTurn(message, history = [], optsOrContext = {})
     }
 
     const data = await res.json();
-    const reply = typeof data?.reply === "string" ? data.reply.trim() : "";
+    const reply = typeof data?.reply === "string"
+      ? data.reply.trim().replace(/\bR2-D2\b/gi, MASCOT_NAME)
+      : "";
     if (!reply) {
       return runFallback();
     }
@@ -2571,8 +2573,9 @@ function buildDroidSvg() {
           <stop offset="100%" stop-color="#b4c0d2"/>
         </linearGradient>
         <linearGradient id="droidBlueGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#4e89e8"/>
-          <stop offset="100%" stop-color="#214686"/>
+          <stop offset="0%" stop-color="#55dcff"/>
+          <stop offset="52%" stop-color="#3479d8"/>
+          <stop offset="100%" stop-color="#6d4bd7"/>
         </linearGradient>
         <radialGradient id="droidEyeGlow" cx="50%" cy="50%" r="50%">
           <stop offset="0%" stop-color="#bfe1ff"/>
@@ -2608,11 +2611,12 @@ function buildDroidSvg() {
         <g class="mascot-torso">
           <rect x="24" y="45" width="48" height="47" rx="8" fill="url(#droidBodyGrad)" stroke="#62728a" stroke-width="1.3"/>
           <rect x="33" y="51" width="30" height="5" rx="2" fill="url(#droidBlueGrad)"/>
-          <rect x="33" y="59" width="20" height="5.5" rx="2" fill="#214686"/>
-          <rect x="33" y="68" width="30" height="12" rx="3" fill="#e5ebf4" stroke="#7d8da6" stroke-width="1"/>
-          <line x1="39" y1="68" x2="39" y2="80" stroke="#7d8da6" stroke-width="1"/>
-          <line x1="48" y1="68" x2="48" y2="80" stroke="#7d8da6" stroke-width="1"/>
-          <line x1="57" y1="68" x2="57" y2="80" stroke="#7d8da6" stroke-width="1"/>
+          <rect x="33" y="59" width="20" height="5.5" rx="2" fill="#263f75"/>
+          <rect x="33" y="68" width="30" height="12" rx="3" fill="#101a2e" stroke="#55dcff" stroke-width="1"/>
+          <line x1="39" y1="68" x2="39" y2="80" stroke="#2d68aa" stroke-width="1"/>
+          <line x1="48" y1="68" x2="48" y2="80" stroke="#2d68aa" stroke-width="1"/>
+          <line x1="57" y1="68" x2="57" y2="80" stroke="#2d68aa" stroke-width="1"/>
+          <path d="M36 73 H44 M51 73 H60 M36 76 H42 M53 76 H60" stroke="#72e6ff" stroke-width="1.1" stroke-linecap="round"/>
           <circle cx="56.5" cy="61.7" r="2.1" fill="#e04855"/>
           <rect x="31" y="84" width="34" height="3" rx="1.5" fill="#7d8da6"/>
         </g>
@@ -2625,6 +2629,7 @@ function buildDroidSvg() {
 
           <path d="M24 45 A24 24 0 0 1 72 45 Z" fill="url(#droidDomeGrad)" stroke="#62728a" stroke-width="1.3"/>
           <path d="M35 23.8 A24 24 0 0 1 61 23.8 L57.5 31 H38.5 Z" fill="url(#droidBlueGrad)"/>
+          <path d="M28 35 L36 25 M68 35 L60 25" stroke="#55dcff" stroke-width="1.2" opacity="0.78"/>
           <rect x="27" y="36" width="8.5" height="6" rx="1.5" fill="url(#droidBlueGrad)"/>
           <rect x="60.5" y="36" width="8.5" height="6" rx="1.5" fill="url(#droidBlueGrad)"/>
           <rect x="38" y="37.5" width="20" height="4.5" rx="1.5" fill="#214686"/>
@@ -2662,8 +2667,9 @@ function buildAvatarSvg() {
           <stop offset="100%" stop-color="#8b9ab0"/>
         </linearGradient>
         <linearGradient id="avatarPanelBlue" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#4e89e8"/>
-          <stop offset="100%" stop-color="#21488a"/>
+          <stop offset="0%" stop-color="#55dcff"/>
+          <stop offset="55%" stop-color="#3479d8"/>
+          <stop offset="100%" stop-color="#6d4bd7"/>
         </linearGradient>
         <radialGradient id="avatarEyeLens" cx="42%" cy="38%" r="58%">
           <stop offset="0%" stop-color="#e3f3ff"/>
@@ -2831,6 +2837,53 @@ export function initMascot() {
     window.matchMedia("(hover: none), (pointer: coarse)").matches ||
     "ontouchstart" in window;
   const currentPage = document.body.classList.contains("about-page") ? "about" : "home";
+  const sectionGuides = {
+    about: {
+      label: "PROFILE NODE",
+      intro: "I can brief you on Vlad's strengths, OJT availability, and verified background.",
+      chips: ["Why hire Vlad?", "See his resume", "Availability & OJT"],
+    },
+    "tech-stack": {
+      label: "SYSTEMS NODE",
+      intro: "You're near the toolchain. I can connect each technology to the work where Vlad used it.",
+      chips: ["Open Tech Stack", "Show projects", "Check certificates"],
+    },
+    projects: {
+      label: "PROJECT ARCHIVE",
+      intro: "You're in the project archive. I can compare builds, explain outcomes, or open a case study.",
+      chips: ["Tell me about FSLAMES", "Which project is best?", "Show all projects"],
+    },
+    experience: {
+      label: "FIELD LOG",
+      intro: "You're viewing Vlad's field experience. I can explain his data-labeling and editing work.",
+      chips: ["Video editing experience", "Data annotation work?", "Why hire Vlad?"],
+    },
+    education: {
+      label: "CREDENTIAL VAULT",
+      intro: "You're by the verified credentials. I can summarize certifications or open the proof.",
+      chips: ["View credentials", "See his resume", "Why hire Vlad?"],
+    },
+    contact: {
+      label: "COMMS UPLINK",
+      intro: "You're at the contact uplink. I can confirm availability or help you choose what to ask Vlad.",
+      chips: ["Availability & OJT", "See his resume", "Show projects"],
+    },
+  };
+
+  const getActiveSectionGuide = () => {
+    const viewportAnchor = Math.min(window.innerHeight * 0.42, 360);
+    let best = null;
+    for (const [id, guide] of Object.entries(sectionGuides)) {
+      const section = document.getElementById(id);
+      if (!section) continue;
+      const rect = section.getBoundingClientRect();
+      const distance = rect.top <= viewportAnchor && rect.bottom >= viewportAnchor
+        ? 0
+        : Math.min(Math.abs(rect.top - viewportAnchor), Math.abs(rect.bottom - viewportAnchor));
+      if (!best || distance < best.distance) best = { id, guide, distance };
+    }
+    return best || { id: "about", guide: sectionGuides.about, distance: 0 };
+  };
 
   const synth = createDroidSynth();
   const annoyance = createAnnoyanceTracker(ANNOYANCE_WINDOW_MS);
@@ -2915,7 +2968,7 @@ export function initMascot() {
             <h2 class="mascot-chat-name">${MASCOT_NAME}</h2>
             <span id="mascot-status-dot" class="mascot-online-dot is-ai" role="status" aria-label="AI replies" title="AI replies"></span>
           </div>
-          <p class="mascot-chat-sub">Vlad's Astromech Guide</p>
+          <p id="mascot-chat-sub" class="mascot-chat-sub">PORTFOLIO NAV UNIT</p>
         </div>
       </div>
       <div class="mascot-chat-controls">
@@ -2964,6 +3017,7 @@ export function initMascot() {
   const domeGroup = trigger.querySelector(".mascot-dome-group");
   const statusDotEl = chat.querySelector("#mascot-status-dot");
   const messagesEl = chat.querySelector("#mascot-messages");
+  const chatSubEl = chat.querySelector("#mascot-chat-sub");
   const chipsBarEl = chat.querySelector("#mascot-chips-bar");
   const newChatBtn = chat.querySelector("#mascot-new-chat-btn");
   const soundBtn = chat.querySelector("#mascot-sound-btn");
@@ -2975,7 +3029,7 @@ export function initMascot() {
   const setBrainStatus = (mode) => {
     const isOffline = mode === "offline" || mode === "fallback";
     state.brainStatus = isOffline ? "offline" : "ai";
-    const label = isOffline ? "Offline mode" : "AI replies";
+    const label = isOffline ? "Verified local knowledge" : "Live AI + verified CV";
     for (const dot of [statusDotEl, pillDot]) {
       if (!dot) continue;
       dot.classList.toggle("is-offline", isOffline);
@@ -3495,12 +3549,13 @@ export function initMascot() {
     saveSessionState(state);
   };
 
-  const seedFreshWelcome = () => {
+  const seedFreshWelcome = (sectionContext = getActiveSectionGuide()) => {
     messagesEl.textContent = "";
     clearChipsBar();
+    const guide = sectionContext?.guide || sectionGuides.about;
     const welcomeText = formatDroidLine(
       "Bweeep-boop-whirr!",
-      `I'm ${MASCOT_NAME}, Vlad's astromech guide! Ask me about his 11 shipped builds, HR & OJT questions, or the 2048 game—want to start with his flagship projects?`
+      `I'm ${MASCOT_NAME}, Vlad's portfolio navigation droid. ${guide.intro}`
     );
     state.pendingOffer = { type: "show_projects", label: "Show projects", payload: "" };
     state.lastTopic = "greeting";
@@ -3511,7 +3566,7 @@ export function initMascot() {
     appendMessageDom("assistant", welcomeText, {
       instant: true,
       animate: false,
-      chips: ["Show projects", "Why hire Vlad?", "Play 2048"],
+      chips: guide.chips,
     });
     saveSessionState(state);
   };
@@ -3547,6 +3602,9 @@ export function initMascot() {
     backdrop.hidden = false;
     root.classList.remove("is-pill-collapsed");
     root.classList.add("is-chat-open");
+    const sectionContext = getActiveSectionGuide();
+    if (chatSubEl) chatSubEl.textContent = `NAV NODE // ${sectionContext.guide.label}`;
+    if (state.history.length === 0) seedFreshWelcome(sectionContext);
     trigger.setAttribute("aria-expanded", "true");
     syncClearance();
     syncChatViewport();

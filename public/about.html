@@ -456,12 +456,12 @@
                             </div>
                         </section>
 
-                        <!-- ASK R2-D2 ABOUT ME (4 Prompt Chips Wired to Existing Chat + getReply) -->
+                        <!-- ASK VLD-1 ABOUT ME (4 Prompt Chips Wired to Existing Chat + getReply) -->
                         <section class="about-editorial-block about-r2-block" aria-labelledby="about-r2-heading">
-                            <p class="section-kicker"><i class="fa-solid fa-robot" aria-hidden="true"></i> ASK R2-D2 ABOUT ME</p>
+                            <p class="section-kicker"><i class="fa-solid fa-robot" aria-hidden="true"></i> ASK VLD-1 ABOUT ME</p>
                             <h2 id="about-r2-heading">Want the fast version? Ask my droid.</h2>
-                            <p class="about-r2-sub">Click a prompt below to open R2-D2 and send the question right away.</p>
-                            <div class="about-r2-chips" role="group" aria-label="Ask R2-D2 about Vlad">
+                            <p class="about-r2-sub">Click a prompt below to open VLD-1 and send the question right away.</p>
+                            <div class="about-r2-chips" role="group" aria-label="Ask VLD-1 about Vlad">
                                 <button type="button" class="about-r2-chip" data-r2-question="Why should we hire Vlad?">Why should we hire Vlad?</button>
                                 <button type="button" class="about-r2-chip" data-r2-question="What's his strongest project?">What's his strongest project?</button>
                                 <button type="button" class="about-r2-chip" data-r2-question="Is he available for OJT?">Is he available for OJT?</button>
@@ -822,7 +822,7 @@
                 });
             }
 
-            // 6. Ask R2-D2 About Me chips: open existing R2-D2 chat and submit prompt through existing getReply flow
+            // 6. Ask VLD-1 About Me chips: open existing droid chat and submit prompt through existing getReply flow
             var r2Chips = document.querySelectorAll('.about-r2-chip[data-r2-question]');
             r2Chips.forEach(function (chip) {
                 chip.addEventListener('click', function () {

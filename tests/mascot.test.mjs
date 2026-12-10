@@ -39,7 +39,7 @@ const FORBIDDEN_SW_QUOTES = [
 const OFFLINE_OPTS = { apiUrl: 'https://REPLACE-WITH-MY-WORKER-URL' };
 
 test('MASCOT_NAME, live CHAT_API_URL, and VLAD_CONFIRMED config with 8 null fields are exported', () => {
-  assert.equal(MASCOT_NAME, 'R2-D2');
+  assert.equal(MASCOT_NAME, 'VLD-1');
   assert.equal(CHAT_API_URL, 'https://vlad-r2d2-chat.mereziko.workers.dev');
 
   const expectedKeys = [

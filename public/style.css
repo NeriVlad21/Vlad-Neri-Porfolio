@@ -5710,6 +5710,9 @@ body.light-mode .about-r2-chip:hover {
    ========================================================================= */
 .mascot-backdrop {
     display: none;
+    border-radius: 0 !important;
+    clip-path: none !important;
+    transform: none !important;
 }
 
 .mascot-root {
@@ -5723,6 +5726,7 @@ body.light-mode .about-r2-chip:hover {
     gap: 10px;
     pointer-events: none;
     transition: transform 0.24s var(--ease-smooth), opacity 0.22s ease;
+    isolation: isolate;
 }
 
 .mascot-root > * {
@@ -5907,15 +5911,14 @@ body.light-mode .mascot-bubble {
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
-    filter: drop-shadow(0 12px 24px rgba(10, 18, 36, 0.55));
-    transition: transform 0.22s var(--ease-smooth), filter 0.22s ease;
+    filter: none;
+    transition: transform 0.22s var(--ease-smooth), opacity 0.22s ease;
     will-change: transform;
 }
 
 .mascot-trigger:hover:not(.is-dragging):not(.is-returning),
 .mascot-trigger:focus-visible:not(.is-dragging):not(.is-returning) {
     transform: translateY(-3px);
-    filter: drop-shadow(0 16px 28px rgba(74, 128, 224, 0.42));
 }
 
 .mascot-trigger:focus-visible {
@@ -5941,7 +5944,10 @@ body.light-mode .mascot-bubble {
     display: block;
     width: 66px;
     height: 78px;
-    overflow: visible;
+    max-width: 66px;
+    max-height: 78px;
+    overflow: hidden;
+    filter: drop-shadow(0 10px 14px rgba(42, 211, 255, 0.2));
 }
 
 /* Idle gentle float & side-to-side rock */
@@ -6229,17 +6235,20 @@ body.light-mode .mascot-bubble {
     max-width: calc(100vw - 32px);
     height: min(500px, 70dvh, calc(100dvh - 140px));
     max-height: min(70dvh, calc(100dvh - 140px));
-    border-radius: 20px;
-    background: var(--surface);
-    border: 1px solid var(--border-strong);
+    position: relative;
+    border-radius: 16px;
+    background: rgba(8, 15, 28, 0.98);
+    border: 1px solid rgba(89, 210, 255, 0.42);
     box-shadow:
         0 24px 60px -16px rgba(0, 0, 0, 0.72),
         0 0 32px -10px rgba(74, 128, 224, 0.34);
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
+    isolation: isolate;
+    contain: layout paint;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
 }
 
 .mascot-chat[hidden] {
@@ -6254,7 +6263,7 @@ body.light-mode .mascot-bubble {
     gap: 6px;
     padding: 10px 10px;
     border-bottom: 1px solid var(--border-hairline);
-    background: rgba(15, 26, 46, 0.45);
+    background: linear-gradient(135deg, rgba(16, 35, 60, 0.98), rgba(20, 20, 48, 0.98));
 }
 
 .mascot-chat-identity {
@@ -6276,12 +6285,18 @@ body.light-mode .mascot-bubble {
     overflow: hidden;
     flex-shrink: 0;
     box-shadow: 0 0 12px -2px rgba(107, 159, 240, 0.42);
+    outline: 1px solid rgba(85, 220, 255, 0.58);
+    outline-offset: 2px;
 }
 
 .mascot-avatar-svg {
     display: block;
     width: 30px;
     height: 30px;
+    max-width: 30px;
+    max-height: 30px;
+    flex: 0 0 30px;
+    overflow: hidden;
 }
 
 .mascot-chat-titles {
@@ -6302,6 +6317,13 @@ body.light-mode .mascot-bubble {
     font-weight: 700;
     color: var(--text-main);
     line-height: 1.2;
+    letter-spacing: 0.08em;
+}
+
+.mascot-chat-sub {
+    font-family: var(--font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
 }
 
 .mascot-online-dot {
@@ -6327,7 +6349,7 @@ body.light-mode .mascot-bubble {
 .mascot-chat-sub {
     margin: 2px 0 0;
     font-size: 0.66rem;
-    letter-spacing: -0.01em;
+    letter-spacing: 0.08em;
     color: var(--text-muted);
     line-height: 1.2;
     white-space: nowrap;
@@ -6735,9 +6757,15 @@ body.light-mode .mascot-bubble {
 }
 
 /* Light-theme readable surface adjustments */
+body.light-mode .mascot-chat {
+    background: rgba(248, 251, 255, 0.99);
+    border-color: rgba(37, 116, 176, 0.36);
+    box-shadow: 0 24px 60px -18px rgba(35, 58, 92, 0.32);
+}
+
 body.light-mode .mascot-chat-header,
 body.light-mode .mascot-chat-footer {
-    background: rgba(37, 67, 119, 0.06);
+    background: rgba(232, 241, 252, 0.98);
 }
 
 body.light-mode .mascot-chips-bar {
@@ -6782,7 +6810,8 @@ body.light-mode .mascot-reply-action:focus-visible {
         inset: 0;
         z-index: 940;
         background: rgba(5, 7, 12, 0.62);
-        backdrop-filter: blur(4px);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
     }
 
     .mascot-backdrop[hidden] {
