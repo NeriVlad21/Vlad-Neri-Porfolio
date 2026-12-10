@@ -182,6 +182,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let cy = 0;
     let warpStars = [];
     let ambientStars = [];
+    let constellationNodes = [];
+    let polyhedra = [];
     let lastFrameTime = 0;
     let rafId = null;
     let currentSpeed = activeBgTheme.speed;
@@ -208,6 +210,33 @@ document.addEventListener('DOMContentLoaded', () => {
       layer: 0.45 + Math.random() * 0.55,
     });
 
+    const createConstellationNode = () => {
+      const leftCluster = Math.random() > 0.5;
+      return {
+        x: leftCluster ? Math.random() * width * 0.28 : width * (0.72 + Math.random() * 0.28),
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 0.12,
+        vy: (Math.random() - 0.5) * 0.1,
+        r: 1.1 + Math.random() * 1.7,
+        phase: Math.random() * Math.PI * 2,
+      };
+    };
+
+    const createPolyhedron = () => {
+      const leftCluster = Math.random() > 0.5;
+      return {
+        x: leftCluster ? width * (0.03 + Math.random() * 0.2) : width * (0.77 + Math.random() * 0.2),
+        y: Math.random() * height,
+        radius: 13 + Math.random() * 34,
+        sides: 3 + Math.floor(Math.random() * 4),
+        rotation: Math.random() * Math.PI * 2,
+        rotationSpeed: (Math.random() - 0.5) * 0.003,
+        vy: 0.035 + Math.random() * 0.08,
+        cyan: Math.random() > 0.42,
+        wireOnly: Math.random() > 0.58,
+      };
+    };
+
     const initCanvas = () => {
       width = window.innerWidth;
       height = window.innerHeight;
@@ -222,10 +251,122 @@ document.addEventListener('DOMContentLoaded', () => {
       const densityScale = Math.min(1.35, Math.max(0.75, (width * height) / 1100000));
       warpStars = Array.from({ length: Math.round(92 * densityScale) }, createWarpStar);
       ambientStars = Array.from({ length: Math.round(148 * densityScale) }, createAmbientStar);
+      constellationNodes = Array.from({ length: Math.round(26 * densityScale) }, createConstellationNode);
+      polyhedra = Array.from({ length: Math.round(11 * densityScale) }, createPolyhedron);
     };
 
     triggerHyperspeed = (strength = 10) => {
       if (!reducedMotion) hyperspeedBoost = Math.max(hyperspeedBoost, strength);
+    };
+
+    const drawDigitalWorld = (timestamp, isLight) => {
+      const connectionRange = Math.min(150, width * 0.14);
+      const lineAlpha = isLight ? 0.09 : 0.17;
+
+      for (const node of constellationNodes) {
+        if (!reducedMotion) {
+          node.x += node.vx;
+          node.y += node.vy;
+          node.phase += 0.012;
+          if (node.x < -12) node.x = width + 12;
+          if (node.x > width + 12) node.x = -12;
+          if (node.y < -12) node.y = height + 12;
+          if (node.y > height + 12) node.y = -12;
+        }
+      }
+
+      for (let i = 0; i < constellationNodes.length; i += 1) {
+        const a = constellationNodes[i];
+        for (let j = i + 1; j < constellationNodes.length; j += 1) {
+          const b = constellationNodes[j];
+          const dx = a.x - b.x;
+          const dy = a.y - b.y;
+          const distance = Math.hypot(dx, dy);
+          if (distance > connectionRange) continue;
+          const alpha = (1 - distance / connectionRange) * lineAlpha;
+          ctx.strokeStyle = isLight
+            ? `rgba(28, 53, 94, ${alpha})`
+            : `rgba(91, 205, 255, ${alpha})`;
+          ctx.lineWidth = 0.7;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+      }
+
+      for (const node of constellationNodes) {
+        const pulse = 0.72 + Math.sin(node.phase) * 0.28;
+        ctx.fillStyle = isLight
+          ? `rgba(28, 53, 94, ${0.24 * pulse})`
+          : `rgba(104, 213, 255, ${0.52 * pulse})`;
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, node.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (const shape of polyhedra) {
+        if (!reducedMotion) {
+          shape.rotation += shape.rotationSpeed;
+          shape.y -= shape.vy;
+          if (shape.y < -shape.radius * 2) {
+            shape.y = height + shape.radius * 2;
+          }
+        }
+
+        const breathe = 1 + Math.sin(timestamp * 0.00055 + shape.x) * 0.045;
+        const radius = shape.radius * breathe;
+        const vertices = Array.from({ length: shape.sides }, (_, index) => {
+          const angle = shape.rotation + (index / shape.sides) * Math.PI * 2;
+          return {
+            x: shape.x + Math.cos(angle) * radius,
+            y: shape.y + Math.sin(angle) * radius,
+          };
+        });
+
+        if (!shape.wireOnly) {
+          for (let index = 0; index < vertices.length; index += 1) {
+            const current = vertices[index];
+            const next = vertices[(index + 1) % vertices.length];
+            ctx.fillStyle = shape.cyan
+              ? isLight
+                ? `rgba(40, 128, 180, ${0.025 + index * 0.006})`
+                : `rgba(29, 196, 255, ${0.055 + index * 0.012})`
+              : isLight
+                ? `rgba(91, 71, 170, ${0.022 + index * 0.006})`
+                : `rgba(132, 105, 255, ${0.05 + index * 0.012})`;
+            ctx.beginPath();
+            ctx.moveTo(shape.x, shape.y);
+            ctx.lineTo(current.x, current.y);
+            ctx.lineTo(next.x, next.y);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+
+        ctx.strokeStyle = shape.cyan
+          ? isLight
+            ? 'rgba(40, 108, 150, 0.15)'
+            : 'rgba(98, 210, 255, 0.3)'
+          : isLight
+            ? 'rgba(91, 71, 170, 0.13)'
+            : 'rgba(151, 126, 255, 0.26)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        vertices.forEach((vertex, index) => {
+          if (index === 0) ctx.moveTo(vertex.x, vertex.y);
+          else ctx.lineTo(vertex.x, vertex.y);
+        });
+        ctx.closePath();
+        ctx.stroke();
+
+        for (let index = 0; index < vertices.length; index += 2) {
+          ctx.beginPath();
+          ctx.moveTo(shape.x, shape.y);
+          ctx.lineTo(vertices[index].x, vertices[index].y);
+          ctx.stroke();
+        }
+      }
     };
 
     const drawFrame = (timestamp = 0) => {
@@ -285,6 +426,8 @@ document.addEventListener('DOMContentLoaded', () => {
             }
           }
         }
+
+        drawDigitalWorld(timestamp, isLight);
 
         const visibleWarp = Math.max(warpOpacity, Math.min(1, hyperspeedBoost / 8));
         if (visibleWarp > 0.025) {
