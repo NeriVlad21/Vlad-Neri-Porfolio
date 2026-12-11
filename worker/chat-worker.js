@@ -137,12 +137,12 @@ export const PORTFOLIO_FACTS = `PORTFOLIO FACTS:
 - Certified Cybersecurity Professional (Appkademiya, Oct 2026). Also Cisco Data Analytics Essentials, Cisco Intro to Data Science, HP LIFE Cybersecurity Awareness, Udemy Excel, Zuitt Python/Django/AWS (80 hrs).
 - Seeking a ~500-hour OJT starting Dec 2026, remote or hybrid. Based in Rosario, La Union, Philippines.
 - 11 shipped projects: FSLAMES (offline Filipino Sign Language app, thesis, MediaPipe/TensorFlow Lite), Jonathan Photography System (contracted client booking platform), Filipino Food Recommender (Streamlit, 97 recipes, tested by 100 users), BarangayONE, U-Eat, PennyWise, Life Flow, Moya Mineral Water, Manga Haven PH, Phinma Ed App, Tindahan ni Mang Kanor.
-- Data Annotation Specialist (Remotasks) with 90% accuracy. Video editor and social media manager for a 1.3M+ follower page.
+- Data Annotation Specialist (Remotasks) with 90% accuracy. video editor for Facebook videos and ads.
 - Skills: Python, Pandas, TensorFlow, MediaPipe, React, Vite, PHP, MySQL, JavaScript, Kotlin, Jetpack Compose, Firebase, Django, AWS, Git, Linux.
 - Languages: English, Filipino, Bisaya. Contact: the contact form on the site.`;
 
 export const HR_ANSWER_BANK = `HR ANSWER BANK (answer in the third person about Vlad, based ONLY on these):
-- About me: BS CS at PHINMA UPang (2023 to 2027, 1.77 avg GWA), Certified Cybersecurity Professional (Oct 2026), 11 shipped web, mobile and ML projects, Data Annotation Specialist (Remotasks, 90% accuracy), video editor and social media manager (1.3M+ follower page), seeking a ~500-hr OJT from Dec 2026.
+- About me: BS CS at PHINMA UPang (2023 to 2027, 1.77 avg GWA), Certified Cybersecurity Professional (Oct 2026), 11 shipped web, mobile and ML projects, Data Annotation Specialist (Remotasks, 90% accuracy), video editor for Facebook videos and ads, seeking a ~500-hr OJT from Dec 2026.
 - Why hire: ships end to end, tests with real users (7 on Jonathan Photography, 100 on Food Recommender, 50 on U-Eat), remote-ready with a dedicated workstation and fiber internet, security-certified, learns fast through real builds.
 - Strengths: fast learner (Python and MediaPipe, then React, PHP and Kotlin), traces bugs to their data roots (e.g. the studio schedule conflict checker), reliable under real workloads (90% QA accuracy).
 - Availability: Dec 2026, ~500 hours, remote, hybrid or on-site ready, based in Rosario, La Union, Philippines (UTC+8).

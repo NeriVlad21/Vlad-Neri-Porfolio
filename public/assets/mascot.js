@@ -1109,7 +1109,7 @@ function buildHrAnswer(hrKey, state, confirmedConfig = VLAD_CONFIRMED) {
       return {
         reply: formatDroidLine(
           pickBeep("neutral", state),
-          "Vlad balances multiple real deadlines at once: maintaining a 1.77 GWA (1.57 best semester) while shipping 11 projects, labeling 2D/3D datasets at 90% accuracy on Remotasks since July 2025, and editing regular short-form content for a 1.3M+ follower Facebook page since July 2023. He keeps scope clear early and tests with real users before release. Want to inspect his client-contracted Jonathan Photography system?"
+          "Vlad balances multiple real deadlines at once: maintaining a 1.77 GWA (1.57 best semester) while shipping 11 projects, labeling 2D/3D datasets at 90% accuracy on Remotasks since July 2025, and editing regular Facebook videos and ads since July 2023. He keeps scope clear early and tests with real users before release. Want to inspect his client-contracted Jonathan Photography system?"
         ),
         pendingOffer: { type: "open_project", label: "Open Jonathan Photography", payload: "jonathan-photography" },
         chips: ["See the proof", "Next HR question", "Contact Vlad"],
@@ -1168,7 +1168,7 @@ function buildHrAnswer(hrKey, state, confirmedConfig = VLAD_CONFIRMED) {
       return {
         reply: formatDroidLine(
           pickBeep("neutral", state),
-          "Vlad has real-world remote experience on both the AI data and media sides. Since July 2025 he has labeled and QA'd 2D/3D perception datasets at Remotasks with 90% accuracy. Since July 2023 he has edited short-form video and managed social media for a 1.3M+ follower Facebook page plus his YouTube channel TenthTide Vibes (1.5K+ subscribers). Want to see his projects or credentials next?"
+          "Vlad has real-world remote experience on both the AI data and media sides. Since July 2025 he has labeled and QA'd 2D/3D perception datasets at Remotasks with 90% accuracy. Since July 2023 he has edited Facebook videos and ads and managed publishing plus his YouTube channel TenthTide Vibes (2.5K subscribers). Want to see his projects or credentials next?"
         ),
         pendingOffer: { type: "show_projects", label: "Show projects", payload: "" },
         chips: ["See the proof", "Check certificates", "Contact Vlad"],
@@ -2231,7 +2231,7 @@ export function buildScriptedStructuredReply(message, history = [], state = null
     return finalizeTurnResult({
       reply: formatDroidLine(
         pickBeep("neutral", localState),
-        "Since July 2023, Vlad has edited high-retention short-form video and managed social media for a 1.3M+ follower Facebook page, alongside his YouTube channel TenthTide Vibes (1.5K+ subscribers) using DaVinci Resolve and CapCut. Want to check his projects or contact him about video work?"
+        "Since July 2023, Vlad has edited high-retention Facebook videos and ads and managed publishing, alongside his YouTube channel TenthTide Vibes (2.5K subscribers) using DaVinci Resolve and CapCut. Want to check his projects or contact him about video work?"
       ),
       pendingOffer: {
         type: "open_contact",
