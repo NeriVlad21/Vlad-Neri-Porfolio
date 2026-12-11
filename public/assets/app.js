@@ -6,6 +6,7 @@ import {
   MEDIA_SHOWCASE,
   CONTACT_COOLDOWN_MS,
   CONTACT_TIMEOUT_MS,
+  CONTACT_WORKER_ENDPOINT,
   MAX_CONTACT_MESSAGE_LENGTH,
   filterProjects,
   getProjectById,
@@ -21,7 +22,7 @@ import {
 } from './portfolio-logic.js';
 import { initMascot } from './mascot.js';
 
-const FORM_ENDPOINT = "https://REPLACE-WITH-MY-ENDPOINT";
+const FORM_ENDPOINT = CONTACT_WORKER_ENDPOINT;
 
 document.addEventListener('DOMContentLoaded', () => {
   const body = document.body;
@@ -1838,13 +1839,19 @@ document.addEventListener('DOMContentLoaded', () => {
           showContactSuccess();
           return;
         }
+        if (result.status === 'invalid') {
+          setContactStatus(result.error || 'Please complete your name, email, and message.', 'error');
+          return;
+        }
 
         // Unconfigured placeholder, timeout, or network error -> mailto fallback & keep user text
         triggerMailtoLink(result.mailtoUrl);
-        if (result.reason === 'unconfigured') {
+        if (result.reason === 'activation') {
+          setContactStatus('Direct delivery is awaiting mailbox activation. Your message has not been confirmed as sent. Please send the prefilled email to mereziko@gmail.com, or use Copy Note.', 'error');
+        } else if (result.reason === 'unconfigured') {
           setContactStatus(
             'Direct form delivery is not connected yet — opened a prefilled email to mereziko@gmail.com instead (or click Copy Note).',
-            'success'
+            'error'
           );
         } else if (result.reason === 'timeout') {
           setContactStatus(

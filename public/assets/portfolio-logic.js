@@ -8,7 +8,7 @@ export const ROLE_SLIDES = [
   'CYBERSECURITY',
 ];
 
-export const CONTACT_WORKER_ENDPOINT = '[ADD: Cloudflare Worker Contact Endpoint URL]';
+export const CONTACT_WORKER_ENDPOINT = 'https://formsubmit.co/ajax/mereziko@gmail.com';
 
 export const TECH_STACK_NODES = [
   {
@@ -757,7 +757,7 @@ export function buildInquiryPayload({
 export async function submitInquiryRequest(
   fields,
   {
-    endpoint = '',
+    endpoint = CONTACT_WORKER_ENDPOINT,
     fetchImpl = typeof fetch === 'function' ? fetch : null,
     timeoutMs = CONTACT_TIMEOUT_MS,
   } = {}
@@ -775,6 +775,12 @@ export async function submitInquiryRequest(
     return { status: 'honeypot' };
   }
 
+  const validation = validateInquiryFields(payload);
+  if (!validation.ok) {
+    return { status: 'invalid', error: validation.error };
+  }
+  Object.assign(payload, validation.cleaned);
+
   if (!isConfiguredWorkerEndpoint(endpoint) || typeof fetchImpl !== 'function') {
     return {
       status: 'fallback',
@@ -787,17 +793,34 @@ export async function submitInquiryRequest(
   const timerId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
   try {
+    // Standard form encoding preserves named fields through the email gateway.
+    const emailFields = new URLSearchParams({
+      name: payload.name,
+      email: payload.email,
+      message: payload.message,
+      company: payload.company,
+      inquiry: payload.type,
+      _subject: `Portfolio inquiry: ${payload.type}`,
+      _replyto: payload.email,
+      _template: 'table',
+      _honey: '',
+      _url: 'https://vladneri.mereziko.workers.dev/#contact',
+    });
     const response = await fetchImpl(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', Accept: 'application/json' },
+      body: emailFields.toString(),
       signal: controller ? controller.signal : undefined,
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok || data.ok === false) {
+    const isFormSubmit = new URL(endpoint).hostname === 'formsubmit.co';
+    const accepted = isFormSubmit
+      ? String(data.success).toLowerCase() === 'true' && !/activat/i.test(data.message || '')
+      : data.ok === true;
+    if (!response.ok || !accepted) {
       return {
         status: 'fallback',
-        reason: 'http-error',
+        reason: /activat/i.test(data.message || '') ? 'activation' : 'http-error',
         error: data.error || `Request failed (${response.status})`,
         ...buildInquiryPayload(payload),
       };
