@@ -52,6 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const gridSize = 132;
       const spacing = 6;
       const canvasSize = gridSize * spacing;
+      const focalLength = canvasSize * 1.35;
       const sample = document.createElement('canvas');
       sample.width = gridSize;
       sample.height = gridSize;
@@ -72,16 +73,19 @@ document.addEventListener('DOMContentLoaded', () => {
           // Cool highlights tie the portrait to the hero while retaining the source skin tones.
           const tone = Math.pow(light, 0.8) * 255;
           const color = `rgb(${Math.round(red * .44 + tone * .56)},${Math.round(green * .56 + tone * .44)},${Math.min(255, Math.round(blue * .53 + tone * .47 + 32))})`;
-          const u = (x + .5) / gridSize - .5;
-          const v = (y + .5) / gridSize - .54;
+          const u = (x + .5 + (Math.random() - .5) * .9) / gridSize - .5;
+          const v = (y + .5 + (Math.random() - .5) * .9) / gridSize - .54;
           // Approximate the head and nose depth using the framing of the source portrait.
-          const headDepth = .22 * Math.sqrt(Math.max(0, 1 - (u / .26) ** 2 - (v / .39) ** 2));
-          const noseDepth = .07 * Math.exp(-((u / .044) ** 2) - (((v - .056) / .08) ** 2));
+          const headDepth = .25 * Math.sqrt(Math.max(0, 1 - (u / .27) ** 2 - (v / .39) ** 2));
+          const noseDepth = .066 * Math.exp(-((u / .043) ** 2) - (((v - .056) / .076) ** 2));
+          const depth = (headDepth + noseDepth - .125) * canvasSize;
+          const restScale = 1 - depth / focalLength;
           points.push({
-            x: u * canvasSize,
-            y: v * canvasSize,
-            z: (headDepth + noseDepth) * canvasSize,
-            size: 3.7 + light * 1.6,
+            x: u * canvasSize * restScale,
+            y: v * canvasSize * restScale,
+            z: depth,
+            size: (3.4 + light * 2.1 + Math.random() * 1.15) * restScale,
+            thickness: 2 + Math.random() * 6,
             phase: Math.random() * Math.PI * 2,
             color,
           });
@@ -97,24 +101,43 @@ document.addEventListener('DOMContentLoaded', () => {
       let pitch = 0;
       let targetYaw = 0;
       let targetPitch = 0;
+      let ripple = 0;
+      let targetRipple = 0;
+      let pointerX = 0;
+      let pointerY = 0;
+      let dragStart = null;
       const setView = (event) => {
         const bounds = portrait.getBoundingClientRect();
         const x = (event.clientX - bounds.left) / bounds.width - .5;
-        const y = (event.clientY - bounds.top) / bounds.height - .5;
-        targetYaw = Math.max(-.45, Math.min(.45, x * .95));
-        targetPitch = Math.max(-.22, Math.min(.22, y * .45));
+        const y = (event.clientY - bounds.top) / bounds.height - .54;
+        const steerX = dragStart ? (event.clientX - dragStart.x) / bounds.width : x;
+        const steerY = dragStart ? (event.clientY - dragStart.y) / bounds.height : y;
+        targetYaw = Math.max(-.59, Math.min(.59, steerX * 2));
+        targetPitch = Math.max(-.26, Math.min(.26, steerY * 1.25));
+        pointerX = x * canvasSize;
+        pointerY = y * canvasSize;
+        targetRipple = Math.abs(x) <= .5 && Math.abs(y) <= .55 ? 1 : 0;
       };
-      const resetView = () => { targetYaw = 0; targetPitch = 0; };
+      const resetView = () => {
+        targetYaw = 0;
+        targetPitch = 0;
+        targetRipple = 0;
+        dragStart = null;
+      };
       if (!reducedMotion) {
         hero.addEventListener('pointermove', (event) => {
           if (event.pointerType === 'mouse' || portrait.hasPointerCapture(event.pointerId)) setView(event);
         });
         hero.addEventListener('pointerleave', resetView);
         portrait.addEventListener('pointerdown', (event) => {
-          if (event.pointerType !== 'mouse') portrait.setPointerCapture(event.pointerId);
+          if (event.pointerType !== 'mouse') {
+            dragStart = { x: event.clientX, y: event.clientY };
+            portrait.setPointerCapture(event.pointerId);
+          }
           setView(event);
         });
         portrait.addEventListener('lostpointercapture', resetView);
+        portrait.addEventListener('pointercancel', resetView);
       }
       const draw = (time = 0) => {
         if (!reducedMotion && visible) frame = requestAnimationFrame(draw);
@@ -122,23 +145,30 @@ document.addEventListener('DOMContentLoaded', () => {
         lastDraw = time;
         yaw += (targetYaw - yaw) * .14;
         pitch += (targetPitch - pitch) * .14;
+        ripple += (targetRipple - ripple) * .14;
         const cosYaw = Math.cos(yaw);
         const sinYaw = Math.sin(yaw);
         const cosPitch = Math.cos(pitch);
         const sinPitch = Math.sin(pitch);
         ctx.clearRect(0, 0, canvasSize, canvasSize);
         for (const p of points) {
-          const drift = reducedMotion ? 0 : Math.sin(time * .0018 + p.phase) * .85;
-          const x = p.x * cosYaw + p.z * sinYaw;
-          const depth = p.z * cosYaw - p.x * sinYaw;
+          // Each point moves through depth as the pointer passes across the surface.
+          const distance = Math.hypot(p.x - pointerX, p.y - pointerY);
+          const influence = Math.max(0, 1 - distance / (canvasSize * .22));
+          const drift = reducedMotion ? 0 : Math.sin(time * .0024 + p.phase) * p.thickness;
+          const lift = influence * influence * ripple * (18 + drift * 3);
+          const particleDepth = p.z + drift + lift;
+          const x = p.x * cosYaw + particleDepth * sinYaw;
+          const depth = particleDepth * cosYaw - p.x * sinYaw;
           const y = p.y * cosPitch - depth * sinPitch;
           const z = depth * cosPitch + p.y * sinPitch;
-          // Relative perspective preserves the original framing when looking straight ahead.
-          const perspective = (canvasSize * 1.7 - p.z) / (canvasSize * 1.7 - z);
-          const size = p.size * perspective;
+          const perspective = focalLength / (focalLength - z);
+          const radius = p.size * perspective * .5;
           ctx.fillStyle = p.color;
-          ctx.fillRect(canvasSize * .5 + x * perspective + drift - size / 2,
-            canvasSize * .54 + y * perspective - size / 2, size, size);
+          ctx.beginPath();
+          ctx.arc(canvasSize * .5 + x * perspective, canvasSize * .54 + y * perspective,
+            radius, 0, Math.PI * 2);
+          ctx.fill();
         }
       };
       if (!reducedMotion && 'IntersectionObserver' in window) {
