@@ -32,6 +32,21 @@ document.addEventListener('DOMContentLoaded', () => {
   // Use the photo's color and shading so facial features remain visible between particles.
   const portraitCanvas = document.getElementById('point-portrait');
   if (portraitCanvas) {
+    const portrait = portraitCanvas.parentElement;
+    const hero = portrait.closest('.point-hero');
+    const heading = hero.querySelector('.point-hero-heading');
+    const lettering = document.createElement('canvas');
+    lettering.width = 340;
+    lettering.height = 44;
+    const letteringContext = lettering.getContext('2d');
+    if (letteringContext) {
+      letteringContext.font = '38px Consolas, monospace';
+      letteringContext.textBaseline = 'middle';
+      letteringContext.textAlign = 'center';
+      letteringContext.fillStyle = '#c3c7d2';
+      letteringContext.fillText(heading.textContent, 170, 24, 338);
+      heading.replaceChildren(lettering);
+    }
     const image = new Image();
     image.onload = () => {
       const gridSize = 132;
@@ -56,10 +71,16 @@ document.addEventListener('DOMContentLoaded', () => {
           const light = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255;
           // Cool highlights tie the portrait to the hero while retaining the source skin tones.
           const tone = Math.pow(light, 0.8) * 255;
-          const color = `rgb(${Math.round(red * .62 + tone * .38)},${Math.round(green * .67 + tone * .33)},${Math.min(255, Math.round(blue * .62 + tone * .38 + 25))})`;
+          const color = `rgb(${Math.round(red * .44 + tone * .56)},${Math.round(green * .56 + tone * .44)},${Math.min(255, Math.round(blue * .53 + tone * .47 + 32))})`;
+          const u = (x + .5) / gridSize - .5;
+          const v = (y + .5) / gridSize - .54;
+          // Approximate the head and nose depth using the framing of the source portrait.
+          const headDepth = .22 * Math.sqrt(Math.max(0, 1 - (u / .26) ** 2 - (v / .39) ** 2));
+          const noseDepth = .07 * Math.exp(-((u / .044) ** 2) - (((v - .056) / .08) ** 2));
           points.push({
-            x: (x + .5) * spacing,
-            y: (y + .5) * spacing,
+            x: u * canvasSize,
+            y: v * canvasSize,
+            z: (headDepth + noseDepth) * canvasSize,
             size: 3.7 + light * 1.6,
             phase: Math.random() * Math.PI * 2,
             color,
@@ -72,15 +93,52 @@ document.addEventListener('DOMContentLoaded', () => {
       let frame = 0;
       let visible = true;
       let lastDraw = -Infinity;
+      let yaw = 0;
+      let pitch = 0;
+      let targetYaw = 0;
+      let targetPitch = 0;
+      const setView = (event) => {
+        const bounds = portrait.getBoundingClientRect();
+        const x = (event.clientX - bounds.left) / bounds.width - .5;
+        const y = (event.clientY - bounds.top) / bounds.height - .5;
+        targetYaw = Math.max(-.45, Math.min(.45, x * .95));
+        targetPitch = Math.max(-.22, Math.min(.22, y * .45));
+      };
+      const resetView = () => { targetYaw = 0; targetPitch = 0; };
+      if (!reducedMotion) {
+        hero.addEventListener('pointermove', (event) => {
+          if (event.pointerType === 'mouse' || portrait.hasPointerCapture(event.pointerId)) setView(event);
+        });
+        hero.addEventListener('pointerleave', resetView);
+        portrait.addEventListener('pointerdown', (event) => {
+          if (event.pointerType !== 'mouse') portrait.setPointerCapture(event.pointerId);
+          setView(event);
+        });
+        portrait.addEventListener('lostpointercapture', resetView);
+      }
       const draw = (time = 0) => {
         if (!reducedMotion && visible) frame = requestAnimationFrame(draw);
         if (time - lastDraw < 1000 / 30) return;
         lastDraw = time;
+        yaw += (targetYaw - yaw) * .14;
+        pitch += (targetPitch - pitch) * .14;
+        const cosYaw = Math.cos(yaw);
+        const sinYaw = Math.sin(yaw);
+        const cosPitch = Math.cos(pitch);
+        const sinPitch = Math.sin(pitch);
         ctx.clearRect(0, 0, canvasSize, canvasSize);
         for (const p of points) {
           const drift = reducedMotion ? 0 : Math.sin(time * .0018 + p.phase) * .85;
+          const x = p.x * cosYaw + p.z * sinYaw;
+          const depth = p.z * cosYaw - p.x * sinYaw;
+          const y = p.y * cosPitch - depth * sinPitch;
+          const z = depth * cosPitch + p.y * sinPitch;
+          // Relative perspective preserves the original framing when looking straight ahead.
+          const perspective = (canvasSize * 1.7 - p.z) / (canvasSize * 1.7 - z);
+          const size = p.size * perspective;
           ctx.fillStyle = p.color;
-          ctx.fillRect(p.x + drift - p.size / 2, p.y - p.size / 2, p.size, p.size);
+          ctx.fillRect(canvasSize * .5 + x * perspective + drift - size / 2,
+            canvasSize * .54 + y * perspective - size / 2, size, size);
         }
       };
       if (!reducedMotion && 'IntersectionObserver' in window) {
