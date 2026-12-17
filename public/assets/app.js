@@ -29,50 +29,71 @@ document.addEventListener('DOMContentLoaded', () => {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-  // Portrait rendered as a bounded, low-resolution point cloud; the image remains a fallback.
+  // Use the photo's color and shading so facial features remain visible between particles.
   const portraitCanvas = document.getElementById('point-portrait');
   if (portraitCanvas) {
     const image = new Image();
-    image.src = './profile.jpg';
     image.onload = () => {
+      const gridSize = 132;
+      const spacing = 6;
+      const canvasSize = gridSize * spacing;
       const sample = document.createElement('canvas');
-      sample.width = 150; sample.height = 150;
+      sample.width = gridSize;
+      sample.height = gridSize;
       const source = sample.getContext('2d', { willReadFrequently: true });
       const ctx = portraitCanvas.getContext('2d');
       if (!source || !ctx) return;
-      source.drawImage(image, 0, 0, 150, 150);
-      const pixels = source.getImageData(0, 0, 150, 150).data;
+      source.drawImage(image, 0, 0, gridSize, gridSize);
+      const pixels = source.getImageData(0, 0, gridSize, gridSize).data;
       const points = [];
-      for (let y = 4; y < 150; y += 2) for (let x = 0; x < 150; x += 2) {
-        const i = (y * 150 + x) * 4;
-        const [r, g, b] = pixels.slice(i, i + 3);
-        if (r > 226 && g > 226 && b > 226) continue;
-        const light = (r + g + b) / 765;
-        points.push({x, y, light, phase: Math.random() * 6.28, size: .18 + light * .65});
-      }
-      portraitCanvas.width = 750; portraitCanvas.height = 750;
-      portraitCanvas.parentElement.classList.add('has-points');
-      let frame = 0, visible = true;
-      const draw = (time = 0) => {
-        ctx.clearRect(0, 0, 750, 750);
-        const lightMode = document.body.classList.contains('light-mode');
-        for (const p of points) {
-          const movement = reducedMotion ? 0 : Math.sin(time * .0008 + p.phase + p.y * .045) * 1.4;
-          const alpha = Math.min(.95, .16 + p.light * 1.05);
-          ctx.fillStyle = lightMode ? `rgba(27,55,96,${alpha})` : `rgba(218,225,255,${alpha})`;
-          ctx.fillRect(p.x * 5 + movement, p.y * 5, p.size * 5, p.size * 5);
+      for (let y = 0; y < gridSize; y++) {
+        for (let x = 0; x < gridSize; x++) {
+          const i = (y * gridSize + x) * 4;
+          const red = pixels[i];
+          const green = pixels[i + 1];
+          const blue = pixels[i + 2];
+          if (Math.min(red, green, blue) > 229) continue;
+          const light = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255;
+          // Cool highlights tie the portrait to the hero while retaining the source skin tones.
+          const tone = Math.pow(light, 0.8) * 255;
+          const color = `rgb(${Math.round(red * .62 + tone * .38)},${Math.round(green * .67 + tone * .33)},${Math.min(255, Math.round(blue * .62 + tone * .38 + 25))})`;
+          points.push({
+            x: (x + .5) * spacing,
+            y: (y + .5) * spacing,
+            size: 3.7 + light * 1.6,
+            phase: Math.random() * Math.PI * 2,
+            color,
+          });
         }
+      }
+      portraitCanvas.width = canvasSize;
+      portraitCanvas.height = canvasSize;
+      portraitCanvas.parentElement.classList.add('has-points');
+      let frame = 0;
+      let visible = true;
+      let lastDraw = -Infinity;
+      const draw = (time = 0) => {
         if (!reducedMotion && visible) frame = requestAnimationFrame(draw);
+        if (time - lastDraw < 1000 / 30) return;
+        lastDraw = time;
+        ctx.clearRect(0, 0, canvasSize, canvasSize);
+        for (const p of points) {
+          const drift = reducedMotion ? 0 : Math.sin(time * .0018 + p.phase) * .85;
+          ctx.fillStyle = p.color;
+          ctx.fillRect(p.x + drift - p.size / 2, p.y - p.size / 2, p.size, p.size);
+        }
       };
-      const observer = new IntersectionObserver(([entry]) => {
-        visible = entry.isIntersecting;
-        cancelAnimationFrame(frame);
-        if (visible) draw(performance.now());
-      });
-      observer.observe(portraitCanvas);
-      if (reducedMotion) new MutationObserver(() => draw()).observe(document.body, {attributes: true, attributeFilter: ['class']});
+      if (!reducedMotion && 'IntersectionObserver' in window) {
+        const observer = new IntersectionObserver(([entry]) => {
+          visible = entry.isIntersecting;
+          cancelAnimationFrame(frame);
+          if (visible) frame = requestAnimationFrame(draw);
+        });
+        observer.observe(portraitCanvas);
+      }
       draw();
     };
+    image.src = './profile.jpg';
   }
 
   // Helper: Clean failsafe handler when images finish loading or fail
