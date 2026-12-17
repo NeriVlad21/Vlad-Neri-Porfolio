@@ -29,6 +29,52 @@ document.addEventListener('DOMContentLoaded', () => {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
+  // Portrait rendered as a bounded, low-resolution point cloud; the image remains a fallback.
+  const portraitCanvas = document.getElementById('point-portrait');
+  if (portraitCanvas) {
+    const image = new Image();
+    image.src = './profile.jpg';
+    image.onload = () => {
+      const sample = document.createElement('canvas');
+      sample.width = 150; sample.height = 150;
+      const source = sample.getContext('2d', { willReadFrequently: true });
+      const ctx = portraitCanvas.getContext('2d');
+      if (!source || !ctx) return;
+      source.drawImage(image, 0, 0, 150, 150);
+      const pixels = source.getImageData(0, 0, 150, 150).data;
+      const points = [];
+      for (let y = 4; y < 150; y += 2) for (let x = 0; x < 150; x += 2) {
+        const i = (y * 150 + x) * 4;
+        const [r, g, b] = pixels.slice(i, i + 3);
+        if (r > 226 && g > 226 && b > 226) continue;
+        const light = (r + g + b) / 765;
+        points.push({x, y, light, phase: Math.random() * 6.28, size: .18 + light * .65});
+      }
+      portraitCanvas.width = 750; portraitCanvas.height = 750;
+      portraitCanvas.parentElement.classList.add('has-points');
+      let frame = 0, visible = true;
+      const draw = (time = 0) => {
+        ctx.clearRect(0, 0, 750, 750);
+        const lightMode = document.body.classList.contains('light-mode');
+        for (const p of points) {
+          const movement = reducedMotion ? 0 : Math.sin(time * .0008 + p.phase + p.y * .045) * 1.4;
+          const alpha = Math.min(.95, .16 + p.light * 1.05);
+          ctx.fillStyle = lightMode ? `rgba(27,55,96,${alpha})` : `rgba(218,225,255,${alpha})`;
+          ctx.fillRect(p.x * 5 + movement, p.y * 5, p.size * 5, p.size * 5);
+        }
+        if (!reducedMotion && visible) frame = requestAnimationFrame(draw);
+      };
+      const observer = new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        cancelAnimationFrame(frame);
+        if (visible) draw(performance.now());
+      });
+      observer.observe(portraitCanvas);
+      if (reducedMotion) new MutationObserver(() => draw()).observe(document.body, {attributes: true, attributeFilter: ['class']});
+      draw();
+    };
+  }
+
   // Helper: Clean failsafe handler when images finish loading or fail
   const wireMediaFrame = (container) => {
     if (!container) return;
