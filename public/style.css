@@ -7523,16 +7523,16 @@ body.light-mode .filter-tab.active {
 /* Point-cloud introduction */
 #about.about-hero-section { padding: 0; border: 0; background: transparent; overflow: hidden; }
 #about .legacy-hero { display: none; }
-.point-hero { position: relative; isolation: isolate; min-height: min(760px, calc(100svh - 105px)); min-height: max(630px, calc(100svh - 105px)); overflow: hidden; background: #03050b; color: #f5f6ff; }
+.point-hero { position: relative; isolation: isolate; min-height: min(760px, calc(100svh - 105px)); min-height: max(630px, calc(100svh - 105px)); overflow: hidden; color: #f5f6ff; }
 .point-hero-heading { position: absolute; z-index: 0; inset: 15% 2% auto; text-align: center; white-space: nowrap; font: 400 clamp(3rem, 8vw, 9rem)/1 var(--font-mono); color: #c3c7d2; }
 .point-hero-heading canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
 .point-hero-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-.point-hero-portrait { position: absolute; z-index: 1; left: 50%; bottom: -9%; width: min(76%, 780px); aspect-ratio: 1; transform: translateX(-50%); background: radial-gradient(ellipse at 50% 74%, rgba(99, 138, 255, .19), transparent 64%); pointer-events: none; }
+.point-hero-portrait { position: absolute; z-index: 1; left: 50%; bottom: -9%; width: min(76%, 780px); aspect-ratio: 1; transform: translateX(-50%); pointer-events: none; }
 .point-hero-portrait.has-points { pointer-events: auto; touch-action: pan-y; cursor: grab; }
 .point-hero-portrait.has-points:active { cursor: grabbing; }
 .point-hero-portrait img, .point-hero-portrait canvas { width: 100%; height: 100%; position: absolute; inset: 0; object-fit: contain; }
 .point-hero-fallback { opacity: .7; mix-blend-mode: luminosity; mask-image: radial-gradient(ellipse, black 25%, transparent 72%); }
-.point-hero-portrait canvas { display: none; }
+.point-hero-portrait canvas { display: none; inset: -25% auto auto -25%; width: 150%; height: 150%; max-width: none; pointer-events: none; }
 .point-hero-portrait.has-points canvas { display: block; }
 .point-hero-portrait.has-points img { opacity: 0; }
 .point-hero-info { position: absolute; z-index: 2; left: clamp(20px, 4vw, 56px); bottom: clamp(28px, 5vw, 60px); max-width: 340px; text-shadow: 0 2px 12px #03050b, 0 0 18px #03050b; }
@@ -7545,7 +7545,7 @@ body.light-mode .filter-tab.active {
 .point-hero-actions a + a { background: #080d18; }
 .point-hero-actions a:hover { border-color: #69d7ff; background: #214567; }
 .point-hero-index { position: absolute; right: 32px; bottom: 40px; text-align: right; }
-body.light-mode .point-hero { background: #e8eef7; color: #14263e; }
+body.light-mode .point-hero { color: #14263e; }
 body.light-mode .point-hero-heading { color: #8c9db3; }
 body.light-mode .point-hero-heading canvas { filter: brightness(.63); }
 body.light-mode .point-hero-copy { color: #14263e; }
