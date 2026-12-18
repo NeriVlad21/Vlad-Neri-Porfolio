@@ -108,7 +108,10 @@ export function initPortrait({ reducedMotion }) {
     for (let i = 0; i < positions.count; i++) {
       const diffuse = Math.max(0, normals.getX(i) * lightDirection.x + normals.getY(i) * lightDirection.y + normals.getZ(i) * lightDirection.z);
       const lighting = 1.2 + .3 * diffuse;
-      colors.setXYZ(i, colors.getX(i) * lighting, colors.getY(i) * lighting, colors.getZ(i) * lighting);
+      colors.setXYZ(i,
+        Math.min(1, colors.getX(i) * lighting),
+        Math.min(1, colors.getY(i) * lighting),
+        Math.min(1, colors.getZ(i) * lighting));
     }
     colors.needsUpdate = true;
     const desktopSelection = [];
