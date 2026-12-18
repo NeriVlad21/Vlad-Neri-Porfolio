@@ -8,7 +8,7 @@ export function initPortrait({ reducedMotion }) {
   const hero = portrait.closest('.point-hero');
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, preserveDrawingBuffer: true });
   } catch (error) {
     console.warn('Portrait WebGL unavailable', error);
     return;
@@ -18,114 +18,95 @@ export function initPortrait({ reducedMotion }) {
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 20);
   camera.position.set(0, 0, 5);
-  const material = new THREE.ShaderMaterial({
-    uniforms: {
-      progress: { value: 0 },
-      pointSize: { value: 2 },
-      lightMode: { value: false },
-    },
-    vertexShader: `
-      attribute vec3 destination;
-      uniform float progress;
-      uniform float pointSize;
-      varying vec3 vColor;
-      void main() {
-        vec3 surfaceNormal = normalize(normalMatrix * normal);
-        vec3 lightDirection = normalize(vec3(-0.42, 0.68, 1.0));
-        float diffuse = max(dot(surfaceNormal, lightDirection), 0.0);
-        float luminance = dot(color, vec3(0.2126, 0.7152, 0.0722));
-        float intensity = (0.30 + 0.70 * luminance) * (0.55 + 0.45 * diffuse);
-        float depthLight = smoothstep(-0.35, 0.65, position.z);
-        vColor = mix(vec3(0.69, 0.65, 0.83), vec3(1.0, 0.98, 1.0), diffuse * 0.65 + depthLight * 0.2) * intensity;
-        vec3 displaced = mix(position, destination, progress);
-        vec4 viewPosition = modelViewMatrix * vec4(displaced, 1.0);
-        gl_Position = projectionMatrix * viewPosition;
-        gl_PointSize = pointSize;
-      }
-    `,
-    fragmentShader: `
-      uniform bool lightMode;
-      varying vec3 vColor;
-      void main() {
-        vec2 p = abs(gl_PointCoord - vec2(0.5));
-        float edge = 1.0 - smoothstep(0.35, 0.5, max(p.x, p.y));
-        vec3 color = lightMode ? vec3(0.12, 0.18, 0.29) * (0.6 + dot(vColor, vec3(0.2))) : vColor;
-        gl_FragColor = vec4(color, edge);
-      }
-    `,
-    transparent: true,
-    depthWrite: false,
+  const material = new THREE.PointsMaterial({
+    size: 1,
+    sizeAttenuation: false,
     vertexColors: true,
   });
-  let points;
-  let visible = true;
-  let targetX = 0;
-  let targetY = 0;
-  let frame = 0;
-  let lastFrame = 0;
+  let positions;
+  let originalPositions;
+  let destinations;
+  let geometry;
+  let fullIndices;
+  let mobileIndices;
+  let compact;
+  let needsRender = false;
+
+  const render = () => {
+    needsRender = false;
+    if (positions) renderer.render(scene, camera);
+  };
+  const scheduleRender = () => {
+    if (!needsRender) {
+      needsRender = true;
+      requestAnimationFrame(render);
+    }
+  };
   const resize = () => {
     const width = Math.max(1, portrait.clientWidth);
     const height = Math.max(1, portrait.clientHeight);
     renderer.setSize(width, height, false);
+    const useCompact = width < 700;
+    if (geometry && useCompact !== compact) {
+      geometry.setIndex(useCompact ? mobileIndices : fullIndices);
+      compact = useCompact;
+    }
     const aspect = width / height;
     const viewHeight = Math.max(2.18, 2.08 / aspect);
+    const fadeEnd = Math.min(100, (0.5 + 1.015 / viewHeight) * 100);
+    portrait.style.maskImage = `linear-gradient(to bottom, black ${Math.max(0, fadeEnd - 8)}%, transparent ${fadeEnd}%)`;
     camera.left = -viewHeight * aspect / 2;
     camera.right = viewHeight * aspect / 2;
     camera.top = viewHeight / 2;
     camera.bottom = -viewHeight / 2;
     camera.updateProjectionMatrix();
-    material.uniforms.pointSize.value = Math.max(1.5, Math.min(2.4, height / 350)) * renderer.getPixelRatio();
+    scheduleRender();
   };
-  const draw = (time) => {
-    frame = requestAnimationFrame(draw);
-    if (!visible || time - lastFrame < 1000 / 30) return;
-    lastFrame = time;
+  const updateScroll = () => {
+    if (!positions) return;
     const rect = hero.getBoundingClientRect();
     const scroll = reducedMotion ? 0 : THREE.MathUtils.clamp(-rect.top / (rect.height * .65), 0, 1);
-    material.uniforms.progress.value = scroll * scroll * (3 - 2 * scroll);
-    material.uniforms.lightMode.value = document.body.classList.contains('light-mode');
-    if (points) {
-      points.rotation.y += (targetX - points.rotation.y) * .08;
-      points.rotation.x += (targetY - points.rotation.x) * .08;
+    const progress = scroll * scroll * (3 - 2 * scroll);
+    for (let i = 0; i < originalPositions.length; i++) {
+      positions.array[i] = originalPositions[i] + (destinations[i] - originalPositions[i]) * progress;
     }
-    renderer.render(scene, camera);
+    positions.needsUpdate = true;
+    scheduleRender();
   };
-  new PLYLoader().load('./assets/vlad_point_cloud.ply', (geometry) => {
+  new PLYLoader().load('./assets/vlad_point_cloud.ply', (loadedGeometry) => {
+    geometry = loadedGeometry;
     geometry.computeBoundingBox();
     const center = new THREE.Vector3();
     geometry.boundingBox.getCenter(center);
-    const original = geometry.getAttribute('position');
-    const originalPositions = new Float32Array(original.array);
-    const destination = new Float32Array(original.count * 3);
-    for (let i = 0; i < original.count; i++) {
+    positions = geometry.getAttribute('position');
+    originalPositions = new Float32Array(positions.array);
+    const indices = [];
+    const min = geometry.boundingBox.min;
+    for (let i = 0; i < positions.count; i++) {
+      const column = Math.round((positions.getX(i) - min.x) / .004773);
+      const row = Math.round((positions.getY(i) - min.y) / .004773);
+      if (column % 2 === 0 && row % 2 === 0) indices.push(i);
+    }
+    fullIndices = new THREE.BufferAttribute(Uint32Array.from({ length: positions.count }, (_, i) => i), 1);
+    mobileIndices = new THREE.BufferAttribute(new Uint32Array(indices), 1);
+    compact = undefined;
+    destinations = new Float32Array(originalPositions.length);
+    for (let i = 0; i < positions.count; i++) {
       const angle = i * 2.399963229728653;
       const radius = .35 + ((i * 73) % 997) / 997 * 1.45;
-      destination[i * 3] = originalPositions[i * 3] + Math.cos(angle) * radius;
-      destination[i * 3 + 1] = originalPositions[i * 3 + 1] + Math.sin(angle) * radius;
-      destination[i * 3 + 2] = originalPositions[i * 3 + 2] + (((i * 37) % 101) / 100 - .5) * 1.1;
+      destinations[i * 3] = originalPositions[i * 3] + Math.cos(angle) * radius;
+      destinations[i * 3 + 1] = originalPositions[i * 3 + 1] + Math.sin(angle) * radius;
+      destinations[i * 3 + 2] = originalPositions[i * 3 + 2] + (((i * 37) % 101) / 100 - .5) * 1.1;
     }
-    geometry.setAttribute('destination', new THREE.BufferAttribute(destination, 3));
     const cloud = new THREE.Points(geometry, material);
     cloud.frustumCulled = false;
-    cloud.position.set(-center.x, -center.y, -center.z);
-    points = new THREE.Group();
-    points.position.y = -.13;
-    points.add(cloud);
-    scene.add(points);
-    resize();
+    cloud.position.set(-center.x, -center.y - .13, -center.z);
+    scene.add(cloud);
     portrait.classList.add('has-points');
-    frame = requestAnimationFrame(draw);
+    resize();
+    updateScroll();
   }, undefined, (error) => console.error('Could not load portrait point cloud', error));
-  if (!reducedMotion) {
-    hero.addEventListener('pointermove', (event) => {
-      if (event.pointerType !== 'mouse') return;
-      const rect = hero.getBoundingClientRect();
-      targetX = THREE.MathUtils.clamp((event.clientX - rect.left) / rect.width - .5, -.5, .5) * .25;
-      targetY = THREE.MathUtils.clamp((event.clientY - rect.top) / rect.height - .5, -.5, .5) * .12;
-    });
-    hero.addEventListener('pointerleave', () => { targetX = 0; targetY = 0; });
-  }
   window.addEventListener('resize', resize, { passive: true });
-  document.addEventListener('visibilitychange', () => { visible = !document.hidden; });
+  window.addEventListener('scroll', updateScroll, { passive: true });
   resize();
 }
