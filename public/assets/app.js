@@ -36,8 +36,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const hero = portrait.closest('.point-hero');
     const image = new Image();
     image.onload = () => {
-      const gridSize = 132;
-      const spacing = 6;
+      const gridSize = 210;
+      const spacing = 4;
       const canvasSize = gridSize * spacing;
       const focalLength = canvasSize * 1.35;
       const overscan = canvasSize;
@@ -56,7 +56,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const scatterDistance = canvasSize * (.14 + Math.random() * .48);
         points.push({
           x, y, z, size, opacity, tint, normalX, normalZ,
-          thickness: 2 + Math.random() * 6,
+          thickness: .45 + Math.random() * .8,
           phase: Math.random() * Math.PI * 2,
           scatterX: Math.cos(scatterAngle) * scatterDistance,
           scatterY: Math.sin(scatterAngle) * scatterDistance - canvasSize * .07,
@@ -65,36 +65,36 @@ document.addEventListener('DOMContentLoaded', () => {
       };
 
       // The reference is front-facing, so model the rear skull and nape as a rounded shell.
-      for (let row = .13; row < .86; row += .008) {
+      for (let row = .13; row < .86; row += .005) {
         const height = (row - .455) / .325;
         const skull = Math.sqrt(Math.max(0, 1 - height ** 2));
         const width = Math.max(.252 * skull, row > .61 ? .105 : 0);
         const depth = Math.max(.32 * skull, row > .61 ? .10 : 0);
-        const samples = Math.ceil(width * 250);
+        const samples = Math.ceil(width * 390);
         for (let i = 0; i < samples; i++) {
-          const angle = ((i + Math.random()) / samples - .5) * Math.PI;
+          const angle = ((i + .5) / samples - .5) * Math.PI;
           const side = Math.sin(angle);
           const back = Math.cos(angle);
           const isHair = row < .58 + back * .076;
           const shade = isHair ? .59 : .46;
           addPoint(side * width * canvasSize, (row - .54) * canvasSize,
             (-.112 - back * depth) * canvasSize,
-            3.2 + Math.random() * 2.1, shade + Math.random() * .29,
+            2.2, shade + .15,
             row + side * .2 < .47 ? 0 : 1, side, -back);
         }
       }
 
       // Continue the shoulders around the nape so the jacket also has volume in profile.
-      for (let row = .77; row < 1; row += .009) {
+      for (let row = .77; row < 1; row += .005) {
         const width = Math.min(.47, .11 + (row - .77) * 1.94);
-        const samples = Math.ceil(width * 160);
+        const samples = Math.ceil(width * 300);
         for (let i = 0; i < samples; i++) {
-          const angle = ((i + Math.random()) / samples - .5) * Math.PI;
+          const angle = ((i + .5) / samples - .5) * Math.PI;
           const side = Math.sin(angle);
           const back = Math.cos(angle);
           addPoint(side * width * canvasSize, (row - .54) * canvasSize,
             (-.085 - back * (.075 + (row - .77) * .36)) * canvasSize,
-            3.5 + Math.random() * 1.7, (.49 + Math.random() * .25) * clamp01((1 - row) / .085),
+            2.2, .60 * clamp01((1 - row) / .085),
             2, side, -back);
         }
       }
@@ -107,8 +107,8 @@ document.addEventListener('DOMContentLoaded', () => {
           const blue = pixels[i + 2];
           if (Math.min(red, green, blue) > 229) continue;
           const light = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255;
-          const u = (x + .5 + (Math.random() - .5) * .9) / gridSize - .5;
-          const v = (y + .5 + (Math.random() - .5) * .9) / gridSize - .54;
+          const u = (x + .5) / gridSize - .5;
+          const v = (y + .5) / gridSize - .54;
           const row = v + .54;
           // The jaw narrows toward the chin, while the jacket extends to the sides.
           const jawWidth = Math.max(.11, .255 - Math.max(0, row - .63) * .64);
@@ -116,7 +116,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const hair = clamp01((.43 - row) / .09);
           const shade = Math.pow(light, .82);
           const opacity = isHead
-            ? Math.min(1, .16 + .95 * shade + .24 * hair)
+            ? Math.min(1, .08 + 1.15 * shade + .32 * hair)
             : (.22 + shade * .48) * clamp01((1 - row) / .105);
           // Approximate the head and nose depth using the framing of the source portrait.
           const headDepth = .25 * Math.sqrt(Math.max(0, 1 - (u / .27) ** 2 - (v / .39) ** 2));
@@ -127,34 +127,11 @@ document.addEventListener('DOMContentLoaded', () => {
           const surfaceX = Math.max(-.97, Math.min(.97, u / (isHead ? jawWidth : .48)));
           const tint = isHead ? Number(u + v * .4 > 0) : shade > .47 ? 3 : 2;
           addPoint(u * canvasSize * restScale, v * canvasSize * restScale, depth,
-            (2.65 + shade * 2.25 + hair * Number(isHead) * .85 + Math.random() * .9) * restScale,
+            2.35 * restScale,
             opacity, tint, surfaceX, Math.sqrt(1 - surfaceX ** 2));
         }
       }
 
-      // Cache the gradient once per palette entry so each particle takes one draw call.
-      const makeGlow = ([core, halo]) => {
-        const sprite = document.createElement('canvas');
-        sprite.width = sprite.height = 32;
-        const brush = sprite.getContext('2d');
-        const gradient = brush.createRadialGradient(16, 16, 0, 16, 16, 16);
-        gradient.addColorStop(0, core);
-        gradient.addColorStop(.29, core);
-        gradient.addColorStop(.44, `${halo}50`);
-        gradient.addColorStop(.7, `${halo}10`);
-        gradient.addColorStop(1, `${halo}00`);
-        brush.fillStyle = gradient;
-        brush.fillRect(0, 0, 32, 32);
-        return sprite;
-      };
-      const darkGlows = [
-        ['#ffffff', '#e6e3ef'], ['#f3f1f8', '#dad8e7'],
-        ['#888998', '#c1bfce'], ['#d8d6df', '#eeedf2'],
-      ].map(makeGlow);
-      const lightGlows = [
-        ['#233d69', '#498ef5'], ['#332b62', '#9165df'],
-        ['#56779d', '#6599e6'], ['#3d577e', '#7c8fe8'],
-      ].map(makeGlow);
       portraitCanvas.width = canvasSize + overscan * 2;
       portraitCanvas.height = portraitCanvas.width;
       portraitCanvas.parentElement.classList.add('has-points');
@@ -221,7 +198,7 @@ document.addEventListener('DOMContentLoaded', () => {
           (window.scrollY - 20) / Math.min(hero.offsetHeight * .58, 430)));
         const targetBreakup = scrollProgress ** 2 * (3 - 2 * scrollProgress);
         breakup += (targetBreakup - breakup) * .18;
-        const glows = body.classList.contains('light-mode') ? lightGlows : darkGlows;
+        ctx.fillStyle = body.classList.contains('light-mode') ? '#243752' : '#f3f2f4';
         const cosYaw = Math.cos(yaw);
         const sinYaw = Math.sin(yaw);
         const cosPitch = Math.cos(pitch);
@@ -236,18 +213,18 @@ document.addEventListener('DOMContentLoaded', () => {
           const distance = Math.hypot(p.x - pointerX, p.y - pointerY);
           const influence = Math.max(0, 1 - distance / (canvasSize * .22));
           const drift = reducedMotion ? 0 : Math.sin(time * .0024 + p.phase) * p.thickness;
-          const lift = influence * influence * ripple * (18 + drift * 3);
+          const lift = influence * influence * ripple * (4 + drift);
           const particleDepth = p.z + drift + lift + p.scatterZ * breakup;
           const x = p.x * cosYaw + particleDepth * sinYaw;
           const depth = particleDepth * cosYaw - p.x * sinYaw;
           const y = p.y * cosPitch - depth * sinPitch;
           const z = depth * cosPitch + p.y * sinPitch;
           const perspective = focalLength / (focalLength - z);
-          const radius = p.size * perspective * 1.02;
+          const radius = p.size * perspective * .5;
           const screenX = overscan + canvasSize * .5 + x * perspective + p.scatterX * breakup;
           const screenY = overscan + canvasSize * .54 + y * perspective + p.scatterY * breakup;
           ctx.globalAlpha = alpha;
-          ctx.drawImage(glows[p.tint], screenX - radius, screenY - radius, radius * 2, radius * 2);
+          ctx.fillRect(screenX - radius, screenY - radius, radius * 2, radius * 2);
         }
         ctx.globalAlpha = 1;
       };
