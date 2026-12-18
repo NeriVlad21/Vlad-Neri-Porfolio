@@ -29,7 +29,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-  import('./portrait.js?v=ply-tonal-detail').then(({ initPortrait }) => initPortrait({ reducedMotion })).catch(console.error);
+  import('./portrait.js?v=mobile-hero-spacing').then(({ initPortrait }) => initPortrait({ reducedMotion })).catch(console.error);
 
   // Helper: Clean failsafe handler when images finish loading or fail
   const wireMediaFrame = (container) => {

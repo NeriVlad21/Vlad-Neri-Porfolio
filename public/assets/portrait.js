@@ -79,7 +79,7 @@ export function initPortrait({ reducedMotion }) {
     }
     const aspect = width / height;
     const viewHeight = Math.max(2.12, 2.08 / aspect);
-    const mobileLift = width < 700 ? viewHeight * .18 : 0;
+    const mobileLift = width < 700 ? viewHeight * .34 : 0;
     const verticalOffset = 1.770883 / 2 - viewHeight / 2 + .025 + mobileLift;
     if (cloud && occlusion) {
       cloud.position.y = occlusion.position.y = -center.y + verticalOffset;

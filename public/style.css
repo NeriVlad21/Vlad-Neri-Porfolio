@@ -7555,8 +7555,8 @@ body.light-mode .point-hero-copy { color: #14263e; }
 body.light-mode .point-hero-info { text-shadow: 0 2px 12px #e8eef7, 0 0 18px #e8eef7; }
 body.light-mode .point-hero-detail, body.light-mode .point-hero-status, body.light-mode .point-hero-index { color: #405776; }
 @media (max-width: 767px) {
- .point-hero { min-height: max(700px, 100svh); }
- .point-hero-heading { top: 12%; }
+ .point-hero { min-height: max(620px, 100svh); }
+ .point-hero-heading { top: 15%; }
  .point-hero-portrait { inset: 0; width: 100%; height: 100%; }
  .point-hero-info { left: 22px; right: 22px; bottom: 28px; max-width: 360px; }
  .point-hero-index { top: 22px; right: 22px; bottom: auto; }
