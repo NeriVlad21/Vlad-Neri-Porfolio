@@ -18,6 +18,21 @@ export function initPortrait({ reducedMotion }) {
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 20);
   camera.position.set(0, 0, 5);
+  const overlayCanvas = document.createElement('canvas');
+  overlayCanvas.className = 'particle-dispersion-overlay';
+  overlayCanvas.setAttribute('aria-hidden', 'true');
+  let overlayRenderer;
+  if (!reducedMotion) {
+    try {
+      overlayRenderer = new THREE.WebGLRenderer({ canvas: overlayCanvas, alpha: true, antialias: false });
+      overlayRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      overlayRenderer.setClearColor(0x000000, 0);
+      document.body.appendChild(overlayCanvas);
+    } catch (error) {
+      console.warn('Particle overlay unavailable', error);
+    }
+  }
+  const overlayCamera = camera.clone();
   const material = new THREE.PointsMaterial({
     size: 1, sizeAttenuation: false, vertexColors: true,
   });
@@ -60,7 +75,14 @@ export function initPortrait({ reducedMotion }) {
     const lightMode = document.body.classList.contains('light-mode');
     if (occlusion) occlusion.material.color.set(lightMode ? 0xeef2f8 : 0x03040a);
     material.color.set(lightMode ? 0x304466 : 0xffffff);
-    if (positions) renderer.render(scene, camera);
+    if (positions) {
+      renderer.render(scene, camera);
+      if (overlayRenderer && Number(overlayCanvas.style.opacity) > 0) {
+        if (occlusion) occlusion.visible = false;
+        overlayRenderer.render(scene, overlayCamera);
+        if (occlusion) occlusion.visible = true;
+      }
+    }
   };
   const scheduleRender = () => {
     if (!needsRender) {
@@ -91,6 +113,15 @@ export function initPortrait({ reducedMotion }) {
     camera.top = viewHeight / 2;
     camera.bottom = -viewHeight / 2;
     camera.updateProjectionMatrix();
+    if (overlayRenderer) {
+      const overlayAspect = window.innerWidth / Math.max(1, window.innerHeight);
+      overlayRenderer.setSize(window.innerWidth, window.innerHeight, false);
+      overlayCamera.left = -viewHeight * overlayAspect / 2;
+      overlayCamera.right = viewHeight * overlayAspect / 2;
+      overlayCamera.top = viewHeight / 2;
+      overlayCamera.bottom = -viewHeight / 2;
+      overlayCamera.updateProjectionMatrix();
+    }
     scheduleRender();
   };
   const updateScroll = () => {
@@ -105,17 +136,12 @@ export function initPortrait({ reducedMotion }) {
       ? .42 * distance / firstStage
       : .42 + .58 * THREE.MathUtils.clamp((distance - firstStage) / Math.max(1, halfway - firstStage), 0, 1));
     scrollProgress = scroll * scroll * (3 - 2 * scroll);
-    const floating = !reducedMotion && distance > 1;
-    if (floating !== portrait.classList.contains('is-dispersing')) {
-      portrait.classList.toggle('is-dispersing', floating);
-      if (floating) document.body.appendChild(portrait);
-      else hero.insertBefore(portrait, hero.querySelector('.point-hero-info'));
-      resize();
-    }
-    const overlayOpacity = (.7 - .48 * THREE.MathUtils.smoothstep(scrollProgress, .02, .3)) *
+    // The hero stays in the document; only the already-dispersed particles
+    // appear in the viewport overlay, never the assembled portrait.
+    const overlayOpacity = .22 * THREE.MathUtils.smoothstep(scrollProgress, .2, .4) *
       (1 - THREE.MathUtils.smoothstep(scrollProgress, .65, 1));
-    portrait.style.opacity = floating ? String(overlayOpacity) : '';
-    if (floating) pointerTarget = 0;
+    if (overlayRenderer) overlayCanvas.style.opacity = String(overlayOpacity);
+    if (distance > 1) pointerTarget = 0;
     if (occlusion) occlusion.material.opacity = 1 - Math.min(1, scrollProgress * 5);
     scheduleRender();
   };
