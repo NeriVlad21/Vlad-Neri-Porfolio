@@ -95,9 +95,27 @@ export function initPortrait({ reducedMotion }) {
   };
   const updateScroll = () => {
     if (!positions) return;
-    const rect = hero.getBoundingClientRect();
-    const scroll = reducedMotion ? 0 : THREE.MathUtils.clamp(-rect.top / (rect.height * .65), 0, 1);
+    const distance = Math.max(0, window.scrollY);
+    const travel = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    const halfway = Math.max(1, travel * .5);
+    const firstStage = Math.min(window.innerHeight, halfway * .8);
+    // Make the initial breakup visible in the hero, then continue it gradually
+    // through the following sections until halfway down the page.
+    const scroll = reducedMotion ? 0 : (distance <= firstStage
+      ? .42 * distance / firstStage
+      : .42 + .58 * THREE.MathUtils.clamp((distance - firstStage) / Math.max(1, halfway - firstStage), 0, 1));
     scrollProgress = scroll * scroll * (3 - 2 * scroll);
+    const floating = !reducedMotion && distance > 1;
+    if (floating !== portrait.classList.contains('is-dispersing')) {
+      portrait.classList.toggle('is-dispersing', floating);
+      if (floating) document.body.appendChild(portrait);
+      else hero.insertBefore(portrait, hero.querySelector('.point-hero-info'));
+      resize();
+    }
+    const overlayOpacity = (.7 - .48 * THREE.MathUtils.smoothstep(scrollProgress, .02, .3)) *
+      (1 - THREE.MathUtils.smoothstep(scrollProgress, .65, 1));
+    portrait.style.opacity = floating ? String(overlayOpacity) : '';
+    if (floating) pointerTarget = 0;
     if (occlusion) occlusion.material.opacity = 1 - Math.min(1, scrollProgress * 5);
     scheduleRender();
   };
