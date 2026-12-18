@@ -49,7 +49,7 @@ export function initPortrait({ reducedMotion }) {
         const dy = y - pointer.y;
         const distance = Math.hypot(dx, dy);
         const influence = active ? Math.max(0, 1 - distance / .19) ** 2 * pointerStrength * (1 - scrollProgress) : 0;
-        const displacement = influence * .045 / Math.max(distance, .025);
+        const displacement = influence * .018 / Math.max(distance, .025);
         positions.array[i] = x + dx * displacement;
         positions.array[i + 1] = y + dy * displacement;
         positions.array[i + 2] = originalPositions[i + 2] + (destinations[i + 2] - originalPositions[i + 2]) * scrollProgress + influence * .025;
@@ -130,12 +130,13 @@ export function initPortrait({ reducedMotion }) {
       value = Math.imul(value ^ (value >>> 16), 0x7feb352d);
       value = Math.imul(value ^ (value >>> 15), 0x846ca68b);
       const sample = ((value ^ (value >>> 16)) >>> 0) / 4294967296;
-      if (sample < .72) desktopSelection.push(i);
-      if (sample < .32) mobileSelection.push(i);
-      if (positions.getY(i) > .35) surface.set(`${column},${row}`, i);
+      if (sample < .92) desktopSelection.push(i);
+      if (sample < .45) mobileSelection.push(i);
+      surface.set(`${column},${row}`, i);
     }
     const triangles = [];
     for (const [key, index] of surface) {
+      if (positions.getY(index) <= .35) continue;
       const [column, row] = key.split(',').map(Number);
       const right = surface.get(`${column + 1},${row}`);
       const above = surface.get(`${column},${row + 1}`);
@@ -146,6 +147,36 @@ export function initPortrait({ reducedMotion }) {
     const maskGeometry = new THREE.BufferGeometry();
     maskGeometry.setAttribute('position', new THREE.BufferAttribute(originalPositions.slice(), 3));
     maskGeometry.setIndex(triangles);
+    // Resample inside each small surface triangle. The original PLY is laid out
+    // on a regular grid, so drawing its vertices directly produces moiré.
+    // Interpolation keeps each replacement on the measured surface; triangles
+    // crossing a depth discontinuity are deliberately left untouched.
+    const sampledPositions = originalPositions.slice();
+    const sampledColors = whiteColors.slice();
+    const random = (n) => {
+      let v = Math.imul(n ^ (n >>> 16), 0x7feb352d);
+      v = Math.imul(v ^ (v >>> 15), 0x846ca68b);
+      return ((v ^ (v >>> 16)) >>> 0) / 4294967296;
+    };
+    for (const [key, index] of surface) {
+      const [column, row] = key.split(',').map(Number);
+      const right = surface.get(`${column + 1},${row}`);
+      const above = surface.get(`${column},${row + 1}`);
+      if (right === undefined || above === undefined) continue;
+      const offset = index * 3, r = right * 3, a = above * 3;
+      if (Math.abs(originalPositions[r + 2] - originalPositions[offset + 2]) > .025 ||
+          Math.abs(originalPositions[a + 2] - originalPositions[offset + 2]) > .025) continue;
+      let u = random(index * 2 + 1), v = random(index * 2 + 2);
+      if (u + v > 1) { u = 1 - u; v = 1 - v; }
+      for (let axis = 0; axis < 3; axis++) {
+        sampledPositions[offset + axis] = originalPositions[offset + axis] * (1 - u - v) + originalPositions[r + axis] * u + originalPositions[a + axis] * v;
+        sampledColors[offset + axis] = whiteColors[offset + axis] * (1 - u - v) + whiteColors[r + axis] * u + whiteColors[a + axis] * v;
+      }
+    }
+    originalPositions = sampledPositions;
+    positions.array.set(sampledPositions);
+    positions.needsUpdate = true;
+    geometry.setAttribute('color', new THREE.BufferAttribute(sampledColors, 3));
     occlusion = new THREE.Mesh(maskGeometry, new THREE.MeshBasicMaterial({
       color: 0x03040a, side: THREE.DoubleSide, transparent: true, depthWrite: false,
     }));
