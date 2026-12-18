@@ -18,8 +18,20 @@ export function initPortrait({ reducedMotion }) {
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 20);
   camera.position.set(0, 0, 5);
+  const glowCanvas = document.createElement('canvas');
+  glowCanvas.width = glowCanvas.height = 32;
+  const glowContext = glowCanvas.getContext('2d');
+  const glow = glowContext.createRadialGradient(16, 16, 0, 16, 16, 16);
+  glow.addColorStop(0, 'rgba(255,255,255,1)');
+  glow.addColorStop(.25, 'rgba(255,255,255,1)');
+  glow.addColorStop(.48, 'rgba(255,255,255,.35)');
+  glow.addColorStop(1, 'rgba(255,255,255,0)');
+  glowContext.fillStyle = glow;
+  glowContext.fillRect(0, 0, 32, 32);
+  const glowTexture = new THREE.CanvasTexture(glowCanvas);
   const material = new THREE.PointsMaterial({
-    size: 1, sizeAttenuation: false, vertexColors: true,
+    size: 2.1, sizeAttenuation: false, vertexColors: true,
+    map: glowTexture, transparent: true, alphaTest: .03, depthWrite: false,
   });
   let positions;
   let originalPositions;
@@ -95,17 +107,23 @@ export function initPortrait({ reducedMotion }) {
     const lightDirection = new THREE.Vector3(-.3, .45, .84).normalize();
     for (let i = 0; i < positions.count; i++) {
       const diffuse = Math.max(0, normals.getX(i) * lightDirection.x + normals.getY(i) * lightDirection.y + normals.getZ(i) * lightDirection.z);
-      const lighting = .8 + .2 * diffuse;
+      const lighting = 1.2 + .3 * diffuse;
       colors.setXYZ(i, colors.getX(i) * lighting, colors.getY(i) * lighting, colors.getZ(i) * lighting);
     }
     colors.needsUpdate = true;
+    const desktopSelection = [];
     const mobileSelection = [];
     const surface = new Map();
     const min = geometry.boundingBox.min;
     for (let i = 0; i < positions.count; i++) {
       const column = Math.round((positions.getX(i) - min.x) / .004773);
       const row = Math.round((positions.getY(i) - min.y) / .004773);
-      if (column % 2 === 0 && row % 2 === 0) mobileSelection.push(i);
+      let value = i + 1;
+      value = Math.imul(value ^ (value >>> 16), 0x7feb352d);
+      value = Math.imul(value ^ (value >>> 15), 0x846ca68b);
+      const sample = ((value ^ (value >>> 16)) >>> 0) / 4294967296;
+      if (sample < .72) desktopSelection.push(i);
+      if (sample < .32) mobileSelection.push(i);
       if (positions.getY(i) > .35) surface.set(`${column},${row}`, i);
     }
     const triangles = [];
@@ -126,7 +144,7 @@ export function initPortrait({ reducedMotion }) {
     occlusion.position.set(-center.x, -center.y, -center.z - .01);
     occlusion.renderOrder = 0;
     scene.add(occlusion);
-    fullIndices = new THREE.BufferAttribute(Uint32Array.from({ length: positions.count }, (_, i) => i), 1);
+    fullIndices = new THREE.BufferAttribute(new Uint32Array(desktopSelection), 1);
     mobileIndices = new THREE.BufferAttribute(new Uint32Array(mobileSelection), 1);
     compact = undefined;
     destinations = new Float32Array(originalPositions.length);
