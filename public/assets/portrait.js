@@ -115,7 +115,8 @@ export function initPortrait({ reducedMotion }) {
     for (let i = 0; i < positions.count; i++) {
       const diffuse = Math.max(0, normals.getX(i) * lightDirection.x + normals.getY(i) * lightDirection.y + normals.getZ(i) * lightDirection.z);
       const luminance = .2126 * colors.getX(i) + .7152 * colors.getY(i) + .0722 * colors.getZ(i);
-      const brightness = Math.min(1, (.1 + .9 * Math.sqrt(luminance)) * (.9 + .1 * diffuse));
+      // Preserve the PLY's tonal differences so eyes, nose and lips stay legible.
+      const brightness = Math.min(1, (.06 + .94 * Math.pow(luminance, .9)) * (.92 + .08 * diffuse));
       whiteColors[i * 3] = whiteColors[i * 3 + 1] = whiteColors[i * 3 + 2] = brightness;
     }
     geometry.setAttribute('color', new THREE.BufferAttribute(whiteColors, 3));
@@ -130,8 +131,8 @@ export function initPortrait({ reducedMotion }) {
       value = Math.imul(value ^ (value >>> 16), 0x7feb352d);
       value = Math.imul(value ^ (value >>> 15), 0x846ca68b);
       const sample = ((value ^ (value >>> 16)) >>> 0) / 4294967296;
-      if (sample < .92) desktopSelection.push(i);
-      if (sample < .45) mobileSelection.push(i);
+      if (sample < .60) desktopSelection.push(i);
+      if (sample < .34) mobileSelection.push(i);
       surface.set(`${column},${row}`, i);
     }
     const triangles = [];
