@@ -52,15 +52,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const points = [];
       const clamp01 = (value) => Math.max(0, Math.min(1, value));
       const addPoint = (x, y, z, size, opacity, tint, normalX, normalZ) => {
-        const scatterAngle = Math.atan2(y, x) + (Math.random() - .5) * 1.45;
-        const scatterDistance = canvasSize * (.14 + Math.random() * .48);
         points.push({
           x, y, z, size, opacity, tint, normalX, normalZ,
-          thickness: .6 + Math.random() * 1.4,
-          phase: Math.random() * Math.PI * 2,
-          scatterX: Math.cos(scatterAngle) * scatterDistance,
-          scatterY: Math.sin(scatterAngle) * scatterDistance - canvasSize * .07,
-          scatterZ: (Math.random() - .5) * canvasSize * .56,
         });
       };
 
@@ -72,14 +65,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const depth = Math.max(.32 * skull, row > .61 ? .10 : 0);
         const samples = Math.ceil(width * 390);
         for (let i = 0; i < samples; i++) {
-          const angle = ((i + .2 + Math.random() * .6) / samples - .5) * Math.PI;
+          const angle = ((i + .5) / samples - .5) * Math.PI;
           const side = Math.sin(angle);
           const back = Math.cos(angle);
           const isHair = row < .58 + back * .076;
           const shade = isHair ? .59 : .46;
           addPoint(side * width * canvasSize, (row - .54) * canvasSize,
             (-.112 - back * depth) * canvasSize,
-            1.4 + Math.random() * 1.7, shade + Math.random() * .2,
+            2.2, shade + .15,
             row + side * .2 < .47 ? 0 : 1, side, -back);
         }
       }
@@ -89,12 +82,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const width = Math.min(.47, .11 + (row - .77) * 1.94);
         const samples = Math.ceil(width * 300);
         for (let i = 0; i < samples; i++) {
-          const angle = ((i + .2 + Math.random() * .6) / samples - .5) * Math.PI;
+          const angle = ((i + .5) / samples - .5) * Math.PI;
           const side = Math.sin(angle);
           const back = Math.cos(angle);
           addPoint(side * width * canvasSize, (row - .54) * canvasSize,
             (-.085 - back * (.075 + (row - .77) * .36)) * canvasSize,
-            1.4 + Math.random() * 1.7, (.45 + Math.random() * .2) * clamp01((1 - row) / .085),
+            2.2, .60 * clamp01((1 - row) / .085),
             2, side, -back);
         }
       }
@@ -107,30 +100,27 @@ document.addEventListener('DOMContentLoaded', () => {
           const blue = pixels[i + 2];
           if (Math.min(red, green, blue) > 229) continue;
           const light = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255;
-          const u = (x + .5 + (Math.random() - .5) * .85) / gridSize - .5;
-          const v = (y + .5 + (Math.random() - .5) * .85) / gridSize - .54;
+          const u = (x + .5) / gridSize - .5;
+          const v = (y + .5) / gridSize - .54;
           const row = v + .54;
           // The jaw narrows toward the chin, while the jacket extends to the sides.
           const jawWidth = Math.max(.11, .255 - Math.max(0, row - .63) * .64);
           const isHead = row < .815 && (row < .64 || Math.abs(u) < jawWidth);
           const hair = clamp01((.43 - row) / .09);
           const shade = Math.pow(light, .82);
-          if (Math.random() > .78 + .2 * shade) continue;
           const opacity = isHead
             ? Math.min(1, .08 + 1.15 * shade + .32 * hair)
             : (.22 + shade * .48) * clamp01((1 - row) / .105);
           // Approximate the head and nose depth using the framing of the source portrait.
           const headDepth = .25 * Math.sqrt(Math.max(0, 1 - (u / .27) ** 2 - (v / .39) ** 2));
           const noseDepth = .085 * Math.exp(-((u / .043) ** 2) - (((v - .056) / .076) ** 2));
-          const eyeDepth = -.022 * Math.exp(-(((Math.abs(u) - .09) / .045) ** 2) - (((v + .02) / .026) ** 2));
-          const lipDepth = .018 * Math.exp(-((u / .07) ** 2) - (((v - .16) / .025) ** 2));
           const jacketDepth = .115 * Math.sqrt(Math.max(0, 1 - (u / .48) ** 2));
-          const depth = (isHead ? headDepth + noseDepth + eyeDepth + lipDepth - .125 : jacketDepth - .085) * canvasSize;
+          const depth = (isHead ? headDepth + noseDepth - .125 : jacketDepth - .085) * canvasSize;
           const restScale = 1 - depth / focalLength;
           const surfaceX = Math.max(-.97, Math.min(.97, u / (isHead ? jawWidth : .48)));
           const tint = isHead ? Number(u + v * .4 > 0) : shade > .47 ? 3 : 2;
           addPoint(u * canvasSize * restScale, v * canvasSize * restScale, depth,
-            (1.45 + Math.random() * 1.6) * restScale,
+            2.35 * restScale,
             opacity, tint, surfaceX, Math.sqrt(1 - surfaceX ** 2));
         }
       }
@@ -145,10 +135,6 @@ document.addEventListener('DOMContentLoaded', () => {
       let pitch = 0;
       let targetYaw = 0;
       let targetPitch = 0;
-      let ripple = 0;
-      let targetRipple = 0;
-      let pointerX = 0;
-      let pointerY = 0;
       let dragStart = null;
       let breakup = 0;
       const setView = (event) => {
@@ -160,15 +146,11 @@ document.addEventListener('DOMContentLoaded', () => {
           ? dragStart.yaw + (event.clientX - dragStart.x) / bounds.width * Math.PI * 2
           : Math.max(-.22, Math.min(.22, x * .65));
         targetPitch = Math.max(-.26, Math.min(.26, y * 1.25));
-        pointerX = x * canvasSize;
-        pointerY = y * canvasSize;
-        targetRipple = Math.abs(x) <= .5 && Math.abs(y) <= .55 ? 1 : 0;
       };
       const resetView = () => {
         if (dragStart) return;
         targetYaw = 0;
         targetPitch = 0;
-        targetRipple = 0;
       };
       if (!reducedMotion) {
         hero.addEventListener('pointermove', (event) => {
@@ -186,7 +168,6 @@ document.addEventListener('DOMContentLoaded', () => {
           const normalized = Math.atan2(Math.sin(targetYaw), Math.cos(targetYaw));
           yaw += normalized - targetYaw;
           targetYaw = normalized;
-          targetRipple = 0;
           dragStart = null;
         });
       }
@@ -196,15 +177,15 @@ document.addEventListener('DOMContentLoaded', () => {
         lastDraw = time;
         yaw += (targetYaw - yaw) * .14;
         pitch += (targetPitch - pitch) * .14;
-        ripple += (targetRipple - ripple) * .14;
         const scrollProgress = reducedMotion ? 0 : Math.max(0, Math.min(1,
           (window.scrollY - 20) / Math.min(hero.offsetHeight * .58, 430)));
         const targetBreakup = scrollProgress ** 2 * (3 - 2 * scrollProgress);
         breakup += (targetBreakup - breakup) * .18;
         const lightMode = body.classList.contains('light-mode');
         ctx.fillStyle = lightMode ? '#243752' : '#e4daf8';
-        const cosYaw = Math.cos(yaw);
-        const sinYaw = Math.sin(yaw);
+        const idleYaw = reducedMotion ? 0 : Math.sin(time * .0005) * .025;
+        const cosYaw = Math.cos(yaw + idleYaw);
+        const sinYaw = Math.sin(yaw + idleYaw);
         const cosPitch = Math.cos(pitch);
         const sinPitch = Math.sin(pitch);
         ctx.clearRect(0, 0, portraitCanvas.width, portraitCanvas.height);
@@ -212,23 +193,18 @@ document.addEventListener('DOMContentLoaded', () => {
           const facing = p.normalZ * cosYaw - p.normalX * sinYaw;
           const surfaceVisibility = clamp01((facing + .14) / .44);
           const lighting = .7 + .3 * clamp01(.5 - p.normalX * .5 + p.normalZ * .25);
-          const alpha = p.opacity * lighting * Math.max(surfaceVisibility, breakup) * (1 - breakup * .94);
+          const depthShading = .8 + .2 * clamp01((p.z / canvasSize + .4) / .7);
+          const alpha = p.opacity * lighting * depthShading * surfaceVisibility * (1 - breakup * .94);
           if (alpha < .015) continue;
-          // Each point moves through depth as the pointer passes across the surface.
-          const distance = Math.hypot(p.x - pointerX, p.y - pointerY);
-          const influence = Math.max(0, 1 - distance / (canvasSize * .22));
-          const drift = reducedMotion ? 0 : Math.sin(time * .0024 + p.phase) * p.thickness;
-          const lift = influence * influence * ripple * (4 + drift);
-          const breathing = reducedMotion ? 0 : Math.sin(time * .0008) * 2;
-          const particleDepth = p.z + drift + lift + breathing * p.normalZ + p.scatterZ * breakup;
+          const particleDepth = p.z;
           const x = p.x * cosYaw + particleDepth * sinYaw;
           const depth = particleDepth * cosYaw - p.x * sinYaw;
           const y = p.y * cosPitch - depth * sinPitch;
           const z = depth * cosPitch + p.y * sinPitch;
           const perspective = focalLength / (focalLength - z);
           const radius = p.size * perspective * .5;
-          const screenX = overscan + canvasSize * .5 + x * perspective + p.scatterX * breakup;
-          const screenY = overscan + canvasSize * .54 + y * perspective + p.scatterY * breakup;
+          const screenX = overscan + canvasSize * .5 + x * perspective;
+          const screenY = overscan + canvasSize * .54 + y * perspective;
           ctx.globalAlpha = alpha;
           ctx.fillRect(screenX - radius, screenY - radius, radius * 2, radius * 2);
         }
