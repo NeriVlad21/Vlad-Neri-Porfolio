@@ -129,8 +129,8 @@ document.addEventListener('DOMContentLoaded', () => {
           const hair = clamp01((.43 - row) / .09);
           const shade = Math.pow(light, .82);
           const opacity = isHead
-            ? Math.min(1, .22 + .82 * shade + .29 * hair)
-            : (.56 + shade * .4) * clamp01((1 - row) / .105);
+            ? Math.min(1, .16 + .95 * shade + .24 * hair)
+            : (.22 + shade * .48) * clamp01((1 - row) / .105);
           // Approximate the head and nose depth using the framing of the source portrait.
           const headDepth = .25 * Math.sqrt(Math.max(0, 1 - (u / .27) ** 2 - (v / .39) ** 2));
           const noseDepth = .066 * Math.exp(-((u / .043) ** 2) - (((v - .056) / .076) ** 2));
@@ -153,16 +153,16 @@ document.addEventListener('DOMContentLoaded', () => {
         const gradient = brush.createRadialGradient(16, 16, 0, 16, 16, 16);
         gradient.addColorStop(0, core);
         gradient.addColorStop(.29, core);
-        gradient.addColorStop(.44, `${halo}a0`);
-        gradient.addColorStop(.7, `${halo}30`);
+        gradient.addColorStop(.44, `${halo}50`);
+        gradient.addColorStop(.7, `${halo}10`);
         gradient.addColorStop(1, `${halo}00`);
         brush.fillStyle = gradient;
         brush.fillRect(0, 0, 32, 32);
         return sprite;
       };
       const darkGlows = [
-        ['#ffffff', '#68bfff'], ['#ffffff', '#a78bff'],
-        ['#6a91bd', '#398bea'], ['#c3d9ff', '#8b9bff'],
+        ['#ffffff', '#e6e3ef'], ['#f3f1f8', '#dad8e7'],
+        ['#888998', '#c1bfce'], ['#d8d6df', '#eeedf2'],
       ].map(makeGlow);
       const lightGlows = [
         ['#233d69', '#498ef5'], ['#332b62', '#9165df'],
@@ -190,8 +190,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const y = (event.clientY - bounds.top) / bounds.height - .54;
         if (dragStart && event.pointerId !== dragStart.id) return;
         targetYaw = dragStart
-          ? dragStart.yaw + (event.clientX - dragStart.x) / bounds.width * Math.PI * 3.2
-          : Math.max(-.59, Math.min(.59, x * 2));
+          ? dragStart.yaw + (event.clientX - dragStart.x) / bounds.width * Math.PI * 2
+          : Math.max(-.22, Math.min(.22, x * .65));
         targetPitch = Math.max(-.26, Math.min(.26, y * 1.25));
         pointerX = x * canvasSize;
         pointerY = y * canvasSize;
@@ -256,7 +256,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const y = p.y * cosPitch - depth * sinPitch;
           const z = depth * cosPitch + p.y * sinPitch;
           const perspective = focalLength / (focalLength - z);
-          const radius = p.size * perspective * 1.24;
+          const radius = p.size * perspective * 1.02;
           const screenX = overscan + canvasSize * .5 + x * perspective + p.scatterX * breakup;
           const screenY = overscan + canvasSize * .54 + y * perspective + p.scatterY * breakup;
           ctx.globalAlpha = alpha;
