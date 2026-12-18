@@ -7545,7 +7545,7 @@ body.light-mode .filter-tab.active {
 .point-hero-actions a { display: inline-flex; min-height: 44px; align-items: center; padding: 10px 16px; border: 1px solid #8daccf; border-radius: 4px; font-size: .875rem; font-weight: 600; color: #eff7ff; background: #142941; }
 .point-hero-actions a + a { background: #080d18; }
 .point-hero-actions a:hover { border-color: #69d7ff; background: #214567; }
-.point-hero-index { position: absolute; right: 32px; bottom: 40px; text-align: right; }
+.point-hero-index { position: absolute; right: 110px; bottom: 40px; text-align: right; }
 body.light-mode .point-hero { color: #14263e; }
 body.light-mode .point-hero { background: #eef2f8; }
 body.light-mode .point-hero::before { background: radial-gradient(ellipse 65% 75% at 50% 48%, #e9edf4 0%, #eef2f8 52%, transparent 100%); }
