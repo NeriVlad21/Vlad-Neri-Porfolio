@@ -18,18 +18,13 @@ export function initPortrait({ reducedMotion }) {
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 20);
   camera.position.set(0, 0, 5);
-  const materials = [1.1, 1.4].map((size) => new THREE.PointsMaterial({
-    size, sizeAttenuation: false, vertexColors: true, transparent: true, depthWrite: false,
-  }));
-  const glowMaterial = new THREE.PointsMaterial({
-    size: 2.8, sizeAttenuation: false, vertexColors: true, transparent: true,
-    opacity: .08, depthWrite: false, blending: THREE.AdditiveBlending,
+  const material = new THREE.PointsMaterial({
+    size: 1, sizeAttenuation: false, vertexColors: true,
   });
   let positions;
   let originalPositions;
   let destinations;
   let geometry;
-  let pointGeometries;
   let fullIndices;
   let mobileIndices;
   let compact;
@@ -42,8 +37,7 @@ export function initPortrait({ reducedMotion }) {
     needsRender = false;
     const lightMode = document.body.classList.contains('light-mode');
     if (occlusion) occlusion.material.color.set(lightMode ? 0xeef2f8 : 0x03040a);
-    materials.forEach((material) => material.color.set(lightMode ? 0x304466 : 0xffffff));
-    glowMaterial.opacity = lightMode ? 0 : .08;
+    material.color.set(lightMode ? 0x304466 : 0xffffff);
     if (positions) renderer.render(scene, camera);
   };
   const scheduleRender = () => {
@@ -58,11 +52,11 @@ export function initPortrait({ reducedMotion }) {
     renderer.setSize(width, height, false);
     const useCompact = width < 700;
     if (geometry && useCompact !== compact) {
-      pointGeometries.forEach((part, index) => part.setIndex(useCompact ? mobileIndices[index] : fullIndices[index]));
+      geometry.setIndex(useCompact ? mobileIndices : fullIndices);
       compact = useCompact;
     }
     const aspect = width / height;
-    const viewHeight = Math.max(1.86, 2.08 / aspect);
+    const viewHeight = Math.max(2.12, 2.08 / aspect);
     const mobileLift = width < 700 ? viewHeight * .18 : 0;
     const verticalOffset = 1.770883 / 2 - viewHeight / 2 + .025 + mobileLift;
     if (cloud && occlusion) {
@@ -96,41 +90,24 @@ export function initPortrait({ reducedMotion }) {
     geometry.boundingBox.getCenter(center);
     positions = geometry.getAttribute('position');
     originalPositions = new Float32Array(positions.array);
-    const desktopGroups = [[], []];
-    const mobileGroups = [[], []];
+    const colors = geometry.getAttribute('color');
+    const normals = geometry.getAttribute('normal');
+    const lightDirection = new THREE.Vector3(-.3, .45, .84).normalize();
+    for (let i = 0; i < positions.count; i++) {
+      const diffuse = Math.max(0, normals.getX(i) * lightDirection.x + normals.getY(i) * lightDirection.y + normals.getZ(i) * lightDirection.z);
+      const lighting = .8 + .2 * diffuse;
+      colors.setXYZ(i, colors.getX(i) * lighting, colors.getY(i) * lighting, colors.getZ(i) * lighting);
+    }
+    colors.needsUpdate = true;
+    const mobileSelection = [];
     const surface = new Map();
     const min = geometry.boundingBox.min;
-    const sourceColor = geometry.getAttribute('color');
-    const normals = geometry.getAttribute('normal');
-    const shadedColors = new Float32Array(positions.count * 4);
     for (let i = 0; i < positions.count; i++) {
       const column = Math.round((positions.getX(i) - min.x) / .004773);
       const row = Math.round((positions.getY(i) - min.y) / .004773);
-      let mixed = i + 1;
-      mixed = Math.imul(mixed ^ (mixed >>> 16), 0x7feb352d);
-      mixed = Math.imul(mixed ^ (mixed >>> 15), 0x846ca68b);
-      const hash = ((mixed ^ (mixed >>> 16)) >>> 0) / 4294967296;
-      const group = hash < .16 ? 1 : 0;
-      if (hash < .94) desktopGroups[group].push(i);
-      if (hash < .45) mobileGroups[group].push(i);
-      const nx = normals.getX(i);
-      const ny = normals.getY(i);
-      const nz = normals.getZ(i);
-      const diffuse = Math.max(0, -.3 * nx + .45 * ny + .84 * nz);
-      const rim = Math.pow(1 - Math.abs(nz), 2);
-      const luminance = .2126 * sourceColor.getX(i) + .7152 * sourceColor.getY(i) + .0722 * sourceColor.getZ(i);
-      const brightness = Math.min(1, (1.4 * luminance) * (.82 + .18 * diffuse) + .05 * rim);
-      const variation = .92 + hash * .12;
-      const offset = i * 4;
-      shadedColors[offset] = brightness * variation * .94;
-      shadedColors[offset + 1] = brightness * variation * .91;
-      shadedColors[offset + 2] = brightness * variation;
-      const bottomFade = THREE.MathUtils.clamp((positions.getY(i) - min.y) / .19, 0, 1);
-      const sideFade = positions.getY(i) < .35 ? THREE.MathUtils.clamp((1.01 - Math.abs(positions.getX(i))) / .18, 0, 1) : 1;
-      shadedColors[offset + 3] = bottomFade * sideFade;
+      if (column % 2 === 0 && row % 2 === 0) mobileSelection.push(i);
       if (positions.getY(i) > .35) surface.set(`${column},${row}`, i);
     }
-    geometry.setAttribute('color', new THREE.BufferAttribute(shadedColors, 4));
     const triangles = [];
     for (const [key, index] of surface) {
       const [column, row] = key.split(',').map(Number);
@@ -149,11 +126,8 @@ export function initPortrait({ reducedMotion }) {
     occlusion.position.set(-center.x, -center.y, -center.z - .01);
     occlusion.renderOrder = 0;
     scene.add(occlusion);
-    fullIndices = desktopGroups.map((group) => new THREE.BufferAttribute(new Uint32Array(group), 1));
-    mobileIndices = mobileGroups.map((group) => new THREE.BufferAttribute(new Uint32Array(group), 1));
-    pointGeometries = [geometry, new THREE.BufferGeometry()];
-    pointGeometries[1].setAttribute('position', positions);
-    pointGeometries[1].setAttribute('color', geometry.getAttribute('color'));
+    fullIndices = new THREE.BufferAttribute(Uint32Array.from({ length: positions.count }, (_, i) => i), 1);
+    mobileIndices = new THREE.BufferAttribute(new Uint32Array(mobileSelection), 1);
     compact = undefined;
     destinations = new Float32Array(originalPositions.length);
     for (let i = 0; i < positions.count; i++) {
@@ -163,15 +137,7 @@ export function initPortrait({ reducedMotion }) {
       destinations[i * 3 + 1] = originalPositions[i * 3 + 1] + Math.sin(angle) * radius;
       destinations[i * 3 + 2] = originalPositions[i * 3 + 2] + (((i * 37) % 101) / 100 - .5) * 1.1;
     }
-    cloud = new THREE.Group();
-    pointGeometries.forEach((part, index) => {
-      const layer = new THREE.Points(part, materials[index]);
-      layer.frustumCulled = false;
-      cloud.add(layer);
-    });
-    const glow = new THREE.Points(geometry, glowMaterial);
-    glow.frustumCulled = false;
-    cloud.add(glow);
+    cloud = new THREE.Points(geometry, material);
     cloud.frustumCulled = false;
     cloud.position.set(-center.x, -center.y - .13, -center.z);
     cloud.renderOrder = 1;
