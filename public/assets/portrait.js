@@ -6,6 +6,8 @@ export function initPortrait({ reducedMotion }) {
   if (!canvas) return;
   const portrait = canvas.parentElement;
   const hero = portrait.closest('.point-hero');
+  const techSection = document.getElementById('tech-stack');
+  const projectsSection = document.getElementById('projects');
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, preserveDrawingBuffer: true });
@@ -138,8 +140,14 @@ export function initPortrait({ reducedMotion }) {
     scrollProgress = scroll * scroll * (3 - 2 * scroll);
     // The hero stays in the document; only the already-dispersed particles
     // appear in the viewport overlay, never the assembled portrait.
-    const overlayOpacity = .22 * THREE.MathUtils.smoothstep(scrollProgress, .2, .4) *
-      (1 - THREE.MathUtils.smoothstep(scrollProgress, .65, 1));
+    const sectionEntry = (section) => section ? Math.max(0, distance + section.getBoundingClientRect().top - window.innerHeight) : Infinity;
+    const techEntry = sectionEntry(techSection);
+    const projectsEntry = sectionEntry(projectsSection);
+    const fadeStart = Math.max(0, techEntry - window.innerHeight * .5);
+    const towardTech = THREE.MathUtils.smoothstep(distance, fadeStart, Math.max(fadeStart + 1, techEntry));
+    const towardProjects = THREE.MathUtils.smoothstep(distance, techEntry, Math.max(techEntry + 1, projectsEntry));
+    const sectionFade = (1 - .9 * towardTech) * (1 - towardProjects);
+    const overlayOpacity = .22 * THREE.MathUtils.smoothstep(scrollProgress, .2, .4) * sectionFade;
     if (overlayRenderer) overlayCanvas.style.opacity = String(overlayOpacity);
     if (distance > 1) pointerTarget = 0;
     if (occlusion) occlusion.material.opacity = 1 - Math.min(1, scrollProgress * 5);
