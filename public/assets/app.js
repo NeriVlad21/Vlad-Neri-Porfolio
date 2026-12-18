@@ -34,26 +34,13 @@ document.addEventListener('DOMContentLoaded', () => {
   if (portraitCanvas) {
     const portrait = portraitCanvas.parentElement;
     const hero = portrait.closest('.point-hero');
-    const heading = hero.querySelector('.point-hero-heading');
-    const lettering = document.createElement('canvas');
-    lettering.width = 340;
-    lettering.height = 44;
-    const letteringContext = lettering.getContext('2d');
-    if (letteringContext) {
-      letteringContext.font = '38px Consolas, monospace';
-      letteringContext.textBaseline = 'middle';
-      letteringContext.textAlign = 'center';
-      letteringContext.fillStyle = '#c3c7d2';
-      letteringContext.fillText(heading.textContent, 170, 24, 338);
-      heading.replaceChildren(lettering);
-    }
     const image = new Image();
     image.onload = () => {
       const gridSize = 132;
       const spacing = 6;
       const canvasSize = gridSize * spacing;
       const focalLength = canvasSize * 1.35;
-      const overscan = canvasSize / 4;
+      const overscan = canvasSize;
       const sample = document.createElement('canvas');
       sample.width = gridSize;
       sample.height = gridSize;
@@ -82,7 +69,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const height = (row - .455) / .325;
         const skull = Math.sqrt(Math.max(0, 1 - height ** 2));
         const width = Math.max(.252 * skull, row > .61 ? .105 : 0);
-        const depth = Math.max(.29 * skull, row > .61 ? .082 : 0);
+        const depth = Math.max(.32 * skull, row > .61 ? .10 : 0);
         const samples = Math.ceil(width * 250);
         for (let i = 0; i < samples; i++) {
           const angle = ((i + Math.random()) / samples - .5) * Math.PI;
@@ -133,7 +120,7 @@ document.addEventListener('DOMContentLoaded', () => {
             : (.22 + shade * .48) * clamp01((1 - row) / .105);
           // Approximate the head and nose depth using the framing of the source portrait.
           const headDepth = .25 * Math.sqrt(Math.max(0, 1 - (u / .27) ** 2 - (v / .39) ** 2));
-          const noseDepth = .066 * Math.exp(-((u / .043) ** 2) - (((v - .056) / .076) ** 2));
+          const noseDepth = .085 * Math.exp(-((u / .043) ** 2) - (((v - .056) / .076) ** 2));
           const jacketDepth = .115 * Math.sqrt(Math.max(0, 1 - (u / .48) ** 2));
           const depth = (isHead ? headDepth + noseDepth - .125 : jacketDepth - .085) * canvasSize;
           const restScale = 1 - depth / focalLength;
@@ -269,7 +256,7 @@ document.addEventListener('DOMContentLoaded', () => {
           visible = entry.isIntersecting;
           cancelAnimationFrame(frame);
           if (visible) frame = requestAnimationFrame(draw);
-        });
+        }, { rootMargin: '100% 0px' });
         observer.observe(hero);
       }
       draw();
