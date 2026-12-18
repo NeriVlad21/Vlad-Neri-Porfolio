@@ -112,11 +112,20 @@ export function initPortrait({ reducedMotion }) {
     const normals = geometry.getAttribute('normal');
     const lightDirection = new THREE.Vector3(-.3, .45, .84).normalize();
     const whiteColors = new Float32Array(positions.count * 3);
+    // Stretch the scan's actual tonal range, rather than washing all of its
+    // midtones toward white. Its darker details carry the facial features.
+    const luminances = new Float32Array(positions.count);
+    for (let i = 0; i < positions.count; i++) {
+      luminances[i] = .2126 * colors.getX(i) + .7152 * colors.getY(i) + .0722 * colors.getZ(i);
+    }
+    const sortedLuminances = Array.from(luminances).sort((a, b) => a - b);
+    const dark = sortedLuminances[Math.floor(sortedLuminances.length * .02)];
+    const light = sortedLuminances[Math.floor(sortedLuminances.length * .98)];
+    const tonalRange = Math.max(.001, light - dark);
     for (let i = 0; i < positions.count; i++) {
       const diffuse = Math.max(0, normals.getX(i) * lightDirection.x + normals.getY(i) * lightDirection.y + normals.getZ(i) * lightDirection.z);
-      const luminance = .2126 * colors.getX(i) + .7152 * colors.getY(i) + .0722 * colors.getZ(i);
-      // Preserve the PLY's tonal differences so eyes, nose and lips stay legible.
-      const brightness = Math.min(1, (.06 + .94 * Math.pow(luminance, .9)) * (.92 + .08 * diffuse));
+      const luminance = THREE.MathUtils.clamp((luminances[i] - dark) / tonalRange, 0, 1);
+      const brightness = (.015 + .985 * Math.pow(luminance, 1.25)) * (.94 + .06 * diffuse);
       whiteColors[i * 3] = whiteColors[i * 3 + 1] = whiteColors[i * 3 + 2] = brightness;
     }
     geometry.setAttribute('color', new THREE.BufferAttribute(whiteColors, 3));
