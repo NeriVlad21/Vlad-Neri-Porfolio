@@ -18,20 +18,8 @@ export function initPortrait({ reducedMotion }) {
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 20);
   camera.position.set(0, 0, 5);
-  const glowCanvas = document.createElement('canvas');
-  glowCanvas.width = glowCanvas.height = 32;
-  const glowContext = glowCanvas.getContext('2d');
-  const glow = glowContext.createRadialGradient(16, 16, 0, 16, 16, 16);
-  glow.addColorStop(0, 'rgba(255,255,255,1)');
-  glow.addColorStop(.25, 'rgba(255,255,255,1)');
-  glow.addColorStop(.48, 'rgba(255,255,255,.35)');
-  glow.addColorStop(1, 'rgba(255,255,255,0)');
-  glowContext.fillStyle = glow;
-  glowContext.fillRect(0, 0, 32, 32);
-  const glowTexture = new THREE.CanvasTexture(glowCanvas);
   const material = new THREE.PointsMaterial({
-    size: 2.1, sizeAttenuation: false, vertexColors: true,
-    map: glowTexture, transparent: true, alphaTest: .03, depthWrite: false,
+    size: 1, sizeAttenuation: false, vertexColors: true,
   });
   let positions;
   let originalPositions;
@@ -44,9 +32,31 @@ export function initPortrait({ reducedMotion }) {
   let occlusion;
   let center;
   let needsRender = false;
+  let scrollProgress = 0;
+  let pointerTarget = 0;
+  let pointerStrength = 0;
+  const pointer = new THREE.Vector2();
 
   const render = () => {
     needsRender = false;
+    if (positions) {
+      pointerStrength += (pointerTarget - pointerStrength) * .18;
+      const active = pointerStrength > .001;
+      for (let i = 0; i < originalPositions.length; i += 3) {
+        const x = originalPositions[i] + (destinations[i] - originalPositions[i]) * scrollProgress;
+        const y = originalPositions[i + 1] + (destinations[i + 1] - originalPositions[i + 1]) * scrollProgress;
+        const dx = x - pointer.x;
+        const dy = y - pointer.y;
+        const distance = Math.hypot(dx, dy);
+        const influence = active ? Math.max(0, 1 - distance / .19) ** 2 * pointerStrength * (1 - scrollProgress) : 0;
+        const displacement = influence * .045 / Math.max(distance, .025);
+        positions.array[i] = x + dx * displacement;
+        positions.array[i + 1] = y + dy * displacement;
+        positions.array[i + 2] = originalPositions[i + 2] + (destinations[i + 2] - originalPositions[i + 2]) * scrollProgress + influence * .025;
+      }
+      positions.needsUpdate = true;
+      if (Math.abs(pointerTarget - pointerStrength) > .001) scheduleRender();
+    }
     const lightMode = document.body.classList.contains('light-mode');
     if (occlusion) occlusion.material.color.set(lightMode ? 0xeef2f8 : 0x03040a);
     material.color.set(lightMode ? 0x304466 : 0xffffff);
@@ -87,12 +97,8 @@ export function initPortrait({ reducedMotion }) {
     if (!positions) return;
     const rect = hero.getBoundingClientRect();
     const scroll = reducedMotion ? 0 : THREE.MathUtils.clamp(-rect.top / (rect.height * .65), 0, 1);
-    const progress = scroll * scroll * (3 - 2 * scroll);
-    if (occlusion) occlusion.material.opacity = 1 - Math.min(1, progress * 5);
-    for (let i = 0; i < originalPositions.length; i++) {
-      positions.array[i] = originalPositions[i] + (destinations[i] - originalPositions[i]) * progress;
-    }
-    positions.needsUpdate = true;
+    scrollProgress = scroll * scroll * (3 - 2 * scroll);
+    if (occlusion) occlusion.material.opacity = 1 - Math.min(1, scrollProgress * 5);
     scheduleRender();
   };
   new PLYLoader().load('./assets/vlad_point_cloud.ply', (loadedGeometry) => {
@@ -105,15 +111,14 @@ export function initPortrait({ reducedMotion }) {
     const colors = geometry.getAttribute('color');
     const normals = geometry.getAttribute('normal');
     const lightDirection = new THREE.Vector3(-.3, .45, .84).normalize();
+    const whiteColors = new Float32Array(positions.count * 3);
     for (let i = 0; i < positions.count; i++) {
       const diffuse = Math.max(0, normals.getX(i) * lightDirection.x + normals.getY(i) * lightDirection.y + normals.getZ(i) * lightDirection.z);
-      const lighting = 1.2 + .3 * diffuse;
-      colors.setXYZ(i,
-        Math.min(1, colors.getX(i) * lighting),
-        Math.min(1, colors.getY(i) * lighting),
-        Math.min(1, colors.getZ(i) * lighting));
+      const luminance = .2126 * colors.getX(i) + .7152 * colors.getY(i) + .0722 * colors.getZ(i);
+      const brightness = Math.min(1, (.1 + .9 * Math.sqrt(luminance)) * (.9 + .1 * diffuse));
+      whiteColors[i * 3] = whiteColors[i * 3 + 1] = whiteColors[i * 3 + 2] = brightness;
     }
-    colors.needsUpdate = true;
+    geometry.setAttribute('color', new THREE.BufferAttribute(whiteColors, 3));
     const desktopSelection = [];
     const mobileSelection = [];
     const surface = new Map();
@@ -169,6 +174,19 @@ export function initPortrait({ reducedMotion }) {
   }, undefined, (error) => console.error('Could not load portrait point cloud', error));
   window.addEventListener('resize', resize, { passive: true });
   window.addEventListener('scroll', updateScroll, { passive: true });
+  if (!reducedMotion) {
+    hero.addEventListener('pointermove', (event) => {
+      if (event.pointerType !== 'mouse' || !cloud) return;
+      const bounds = portrait.getBoundingClientRect();
+      const x = (event.clientX - bounds.left) / bounds.width;
+      const y = (event.clientY - bounds.top) / bounds.height;
+      pointer.set(camera.left + x * (camera.right - camera.left) - cloud.position.x,
+        camera.top - y * (camera.top - camera.bottom) - cloud.position.y);
+      pointerTarget = 1;
+      scheduleRender();
+    });
+    hero.addEventListener('pointerleave', () => { pointerTarget = 0; scheduleRender(); });
+  }
   new MutationObserver(scheduleRender).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   resize();
 }
