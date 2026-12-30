@@ -32,7 +32,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const finePointer = !desk && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
   if (desk) {
-    import('./desk.js?v=monitor').then(m => m.mountDesk(PROJECTS)).catch(error => {
+    import('./desk.js?v=helm').then(m => m.mountDesk(PROJECTS)).catch(error => {
       console.error(error);
       location.replace('?classic');
     });

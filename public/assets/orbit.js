@@ -1,8 +1,9 @@
 // Original procedural window art. Bake the atmosphere and cloud layers once per jump.
-export function sky(route) {
+export function sky(route,scale=1) {
   const canvas=document.createElement('canvas');
-  canvas.width=1920; canvas.height=1080;
+  canvas.width=1920*scale; canvas.height=1080*scale;
   const c=canvas.getContext('2d');
+  c.scale(scale,scale);
   let seed=1789;
   const rand=()=> (seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
   const field=Float32Array.from({length:65536},rand);
@@ -27,11 +28,11 @@ export function sky(route) {
   }
   c.fillStyle='#020611';c.fillRect(0,0,1920,1080);
   c.globalCompositeOperation='lighter';
-  for(let i=0;i<420;i++){
+  for(let i=0;i<420*Math.sqrt(scale);i++){
     const x=rand()*1920,y=540-x*.21+Math.sin(x*.008)*70+(rand()-.5)*310;
     glow(x,y,rand()*180+12,route===4?(rand()>.52?'#53105228':'#10319227'):'#14427c0f');
   }
-  for(let i=0;i<3500;i++){
+  for(let i=0;i<3500*Math.sqrt(scale);i++){
     const x=rand()*1920,y=rand()*1080,r=rand()**9*1.7+.45;
     if(r>1.8) glow(x,y,10,'#639bfa80');
     c.fillStyle='rgba(209,235,255,'+(.13+rand()*.85)+')';c.fillRect(x,y,r,r);
@@ -58,13 +59,14 @@ export function sky(route) {
     }c.restore();
   }
   if(saturn)rings(false);
-  c.shadowColor=earth?'#288dff':'#e3d4af';c.shadowBlur=earth?72:20;
+  c.shadowColor=earth?'#288dff':'#e3d4af';c.shadowBlur=scale*(earth?72:20);
   c.beginPath();c.arc(X,Y,R,0,7);c.fillStyle='#d1efff';c.fill();c.shadowBlur=0;
-  const im=c.getImageData(0,0,1920,820);
-  for(let y=0;y<820;y++)for(let x=Math.max(0,X-R);x<Math.min(X+R,1920);x++){
+  const im=c.getImageData(0,0,canvas.width,(earth&&scale<1?1080:820)*scale);
+  for(let row=0;row<im.height;row++)for(let col=Math.max(0,Math.floor((X-R)*scale));col<Math.min((X+R)*scale,im.width);col++){
+    const y=row/scale,x=col/scale;
     const u=(x-X)/R,v=(y-Y)/R,h=1-u*u-v*v;
     if(h<=0)continue;
-    const z=Math.sqrt(h),i=(y*1920+x)*4;
+    const z=Math.sqrt(h),i=(row*im.width+col)*4;
     const light=Math.max(0,.27-u*.82-v*.62-z*.43);
     const f=fbm(u*13+8,z*10+v*5);
     const rim=Math.exp(-z*13);

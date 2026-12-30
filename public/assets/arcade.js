@@ -1,19 +1,20 @@
 const names=['Tic-Tac-Toe','Connect Four','2048','Asteroid run','Memory','Reaction time'];
 
-export function arcade(host,scene){
+export function arcade(host,scene,opponent='mango'){
+  const name=opponent==='pixel'?'PIXEL':'VLD-01';
   let cancel=()=>{},difficulty='Normal',wins=0,losses=0;
   const ui=document.createElement('div');
   ui.className='arcade';
   host.replaceChildren(ui);
   function menu(){
     cancel();
-    ui.innerHTML='<h2>MANGO-01 / Arcade</h2><p>Pick a game. Winner gets the last mango.</p><br><div class="game-menu">'+names.map((name,i)=>'<button data-game="'+i+'">'+name+'</button>').join('')+'</div><output></output>';
+    ui.innerHTML='<h2>'+name+' / Arcade</h2><p>Pick a game. Winner gets the last mango.</p><br><div class="game-menu">'+names.map((name,i)=>'<button data-game="'+i+'">'+name+'</button>').join('')+'</div><output></output>';
     ui.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>i===2?window.openGame2048():start(i));
   }
   function original({detail:{type,value}}){
     if(type==='win'||type==='gameover'){
-      scene?.react();
-      ui.querySelector('output').textContent=type==='win'?'MANGO-01: 2048! Are you secretly a CPU?':'MANGO-01: '+value+' points. Let’s merge again.';
+      scene?.react(opponent);
+      ui.querySelector('output').textContent=type==='win'?name+': 2048! Are you secretly a CPU?':name+': '+value+' points. Let’s merge again.';
     }
   }
   window.addEventListener('game2048',original);
@@ -31,7 +32,7 @@ export function arcade(host,scene){
     const hard=difficulty==='Hard',easy=difficulty==='Easy';
     const say=line=>out.textContent=line;
     function finish(line){
-      done=true;scene?.react();say('MANGO-01: '+line);
+      done=true;scene?.react(opponent);say(name+': '+line);
     }
     function grid(cols,n,move){
       play.className='board';play.style.gridTemplateColumns='repeat('+cols+',1fr)';
@@ -49,7 +50,7 @@ export function arcade(host,scene){
         const m=i?drop(k%cols):k;
         if(m<0||board[m])return;
         if(place(m,1))return;
-        locked=true;say('MANGO-01 is thinking…');
+        locked=true;say(name+' is thinking…');
         timeout=setTimeout(()=>{
           const options=moves();
           const pick=options[Math.floor(Math.random()*options.length)];
@@ -83,15 +84,15 @@ export function arcade(host,scene){
         board[k]=player;
         cells[k].textContent=i?'●':player===1?'X':'O';
         cells[k].dataset.bot=player===2;
-        cells[k].ariaLabel=player===2?'MANGO-01':'You';
+        cells[k].ariaLabel=player===2?name:'You';
         if(wouldWin(k,player)){
           if(player===1)wins++;else losses++;
-          finish((player===1?'You win! My mango is yours.':'I win! Calculated. Mostly.')+'  You '+wins+' – '+losses+' MANGO');
+          finish((player===1?'You win! My mango is yours.':'I win! Calculated. Mostly.')+'  You '+wins+' – '+losses+' '+name);
         }else if(!moves().length)finish('Draw. Split the mango?');
         else say(i?'Your turn · Pick a column':'Your turn · You’re X');
         return done;
       }
-      say(i?'Pick a column · You’re cyan':'You’re X · MANGO is O');
+      say(i?'Pick a column · You’re cyan':'You’re X · '+name+' is O');
     }else if(i===4){
       const icons=['☀','☾','★','♢','♧','⚡','✈','☄','♜','♞','☂','∞'].slice(0,easy?4:hard?12:8);
       const deck=[...icons,...icons];
@@ -156,6 +157,19 @@ export function arcade(host,scene){
       };
     }
   }
+  const grid=document.querySelector('#game-grid');
+  let startPoint;
+  function down(e){startPoint=e;grid.setPointerCapture(e.pointerId);}
+  function swipe(e){
+    if(startPoint?.pointerId!==e.pointerId)return;
+    const x=e.clientX-startPoint.clientX,y=e.clientY-startPoint.clientY;
+    startPoint=null;
+    if(Math.max(Math.abs(x),Math.abs(y))<22)return;
+    const direction=Math.abs(x)>Math.abs(y)?(x>0?'right':'left'):(y>0?'down':'up');
+    document.querySelector('[data-dir="'+direction+'"]').click();
+  }
+  grid.addEventListener('pointerdown',down);
+  grid.addEventListener('pointerup',swipe);
   menu();
-  return ()=>{cancel();window.removeEventListener('game2048',original);};
+  return ()=>{grid.removeEventListener('pointerdown',down);grid.removeEventListener('pointerup',swipe);cancel();window.removeEventListener('game2048',original);};
 }

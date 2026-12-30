@@ -202,3 +202,133 @@ body.in-flight {overflow:hidden!important;background:#020710;color:#eaf8ff}
  #bridge .on-screen .filter-tab{padding:9px 4px}
  #bridge .on-screen .stack-header-split{display:block}
 }
+/* Screen-local layouts respond to the instrument glass, independent of viewport width. */
+#bridge #terminal.on-screen {container-type:size}
+#bridge .on-screen :is(#game-modal,#cert-modal,#video-modal) {
+ position:absolute;inset:0;display:block;padding:0;overflow:auto;background:#071421;
+ backdrop-filter:none;overscroll-behavior:contain;z-index:5
+}
+#bridge .on-screen :is(#game-modal,#cert-modal,#video-modal)[hidden]{display:none}
+#bridge .on-screen :is(#game-modal,#cert-modal,#video-modal)>div{
+ width:100%;max-width:none;max-height:none;overflow:visible;background:transparent;
+ box-shadow:none;border:0;padding:14px;animation:none
+}
+#bridge .on-screen :is(#close-game,#close-cert-modal,#close-video-modal){
+ position:sticky;top:0;left:0;display:block;width:auto;height:auto;padding:10px 14px;z-index:4;
+ font:600 14px Arial;border-radius:8px;background:#254760;color:white;margin:0 0 10px;
+}
+#bridge .on-screen .video-player-stage{max-height:74cqh;margin:auto}
+#bridge .on-screen .video-player-stage.is-vertical{width:min(100%,40cqh)}
+#bridge .on-screen .cert-modal-image{max-height:68cqh;object-fit:contain}
+#bridge .on-screen .cred-layout{display:block}
+#bridge .on-screen .cred-hero-col{width:auto;display:grid;grid-template-columns:1fr 1fr;gap:22px}
+#bridge .on-screen :is(.cred-hero-divider,.cred-connector,.cred-mosaic-hint){display:none}
+#bridge .on-screen .cred-mosaic-col{min-height:0;display:block}
+#bridge .on-screen .cred-mosaic-stage{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:18px;height:auto;min-height:0;margin:22px 0}
+#bridge .on-screen .cred-mosaic-item{position:static;transform:none;width:100%;max-width:none;opacity:1}
+#bridge .on-screen .cred-mosaic-frame{aspect-ratio:1.44}
+#bridge .on-screen .reels-header{margin:0 0 12px}
+#bridge .on-screen .reels-strip{margin-bottom:28px}
+#bridge .on-screen .reel-item{flex:0 0 clamp(140px,22cqw,238px)}
+#bridge .on-screen .socials{display:flex;justify-content:center;align-items:center;gap:10px}
+#bridge .on-screen #contact{display:block;padding:0;background:none;border:none}
+#bridge .on-screen #contact :is(.contact-center-head,.contact-form-card){width:100%;padding:10px 0;border:0;background:none;box-shadow:none}
+#bridge .on-screen #contact :is(.contact-meta-sep,.contact-terminal-bar,.contact-terminal-intro,.contact-center-sub){display:none}
+#bridge .on-screen #contact .contact-editorial-headline{font-size:24px}
+#bridge .on-screen #contact :is(.contact-inline-meta,.contact-availability-row){display:flex;flex-direction:column;align-items:start;gap:6px;flex-wrap:wrap}
+#bridge .on-screen #contact :is(.form-row-2,.form-actions-row){grid-template-columns:1fr;display:grid}
+#bridge .on-screen #contact :is(input,textarea){font-size:16px}
+#bridge .on-screen .bio{display:block;font-size:15px}
+#bridge .on-screen .bio img{display:none}
+#bridge .on-screen .metrics-strip{grid-template-columns:1fr 1fr}
+#bridge #terminal.on-screen:is(.conversation,[data-device=profile]){border:1px solid #80dffa66;border-radius:17px;background:#06101ec9}
+#bridge #terminal.on-screen:is(.conversation,[data-device=profile]) .terminal-box{background:linear-gradient(135deg,#14456266,#081623bb)}
+#bridge .dialogue{height:clamp(90px,26cqh,190px);overflow:auto;margin:10px 0}
+#bridge .dialogue p{max-width:90%;padding:8px 12px;border-left:2px solid #80e4ff;background:#162e43;margin:6px 0}
+#bridge .dialogue .outgoing{margin-left:auto;background:#453720;border-color:#ffc482;overflow-wrap:anywhere}
+#bridge :is(.radio,.crew-controls){display:flex;gap:5px;margin:10px 0}
+#bridge .radio input{flex:1;min-width:0;padding:10px;font:16px Arial;background:#050e18;color:white;border:1px solid #6d94ad;border-radius:8px}
+#bridge .crew-controls{flex-wrap:wrap}
+#bridge :is(.radio,.crew-controls) button{background:#234257;color:white;border:none;border-radius:8px;padding:9px;cursor:pointer}
+#bridge .radio button{background:#a4eafa;color:#052033}
+#bridge .on-screen .arcade :is(button,select){padding:8px}
+#bridge .on-screen .arcade .board button{padding:0}
+#bridge .on-screen .arcade :is(canvas,.board){width:min(100%,max(200px,100cqh - 235px),440px);margin:6px auto}
+#bridge .on-screen .arcade output{margin:8px auto}
+#bridge .on-screen .game-menu button{min-height:74px;background:linear-gradient(145deg,#1f3e58,#102033);font-size:16px}
+#bridge .on-screen .game-menu button:before{content:'✧';color:#ffc778;font-size:22px}
+#bridge .game-menu button:nth-child(1):before{content:'×○'}
+#bridge .game-menu button:nth-child(2):before{content:'⠿'}
+#bridge .game-menu button:nth-child(3):before{content:'⊞'}
+#bridge .game-menu button:nth-child(5):before{content:'♧'}
+#bridge .game-menu button:nth-child(6):before{content:'ϟ'}
+#bridge .on-screen #game-modal .game-grid-wrap{width:min(100%,60cqh,380px);margin:auto}
+#bridge .on-screen #game-modal .game-cell{font-size:clamp(14px,4cqh,24px)}
+#bridge .on-screen #game-modal .game-header{max-width:380px;margin:auto}
+@container (max-width:600px){
+ #bridge .on-screen .cred-hero-col{display:block}
+ #bridge .on-screen .terminal-top button,#bridge .on-screen .terminal-top button:last-child{font-size:12px;padding:4px 7px;white-space:nowrap}
+ #bridge .on-screen .terminal-top strong{font-size:12px;line-height:1.2;text-align:center}
+ #bridge .on-screen .terminal-top{gap:3px}
+ #bridge .on-screen .game-menu{grid-template-columns:1fr 1fr}
+}
+#bridge [data-device=navigation] .station-list{grid-template-columns:repeat(3,1fr);max-width:1000px;margin:auto}
+#bridge [data-device=navigation] button[data-route]{display:flex;align-items:start;flex-direction:column;overflow:hidden;padding:0 0 12px;text-indent:14px;font-size:15px}
+#bridge [data-device=navigation] button[data-route][aria-pressed=true]{border-color:#9ee6fc}
+#bridge [data-route] canvas{width:100%;height:clamp(90px,25cqh,220px);object-fit:cover;object-position:50% 30%}
+#bridge .on-screen .switches{grid-template-columns:repeat(2,1fr);max-width:840px;margin:5cqh auto}
+#bridge .on-screen .switches label{padding:4cqh 2cqw}
+#bridge .on-screen .switches input{accent-color:#6edbfa}
+#bridge .on-screen .switches select{padding:9px}
+#bridge .on-screen .arcade{padding-top:4cqh}
+#bridge .on-screen .arcade:has(.play,.board){padding-top:0}
+#bridge .on-screen #game-modal .game-modal-content{display:block}
+#bridge .on-screen .radio input::placeholder{color:#adc4d4}
+#bridge .on-screen .contact-meta-item{flex-wrap:wrap}
+@container(max-width:660px){
+ #bridge [data-device=navigation] .station-list{grid-template-columns:repeat(2,1fr)}
+ #bridge .on-screen .switches{grid-template-columns:1fr;margin:0}
+ #bridge .on-screen .switches label{padding:14px}
+ #bridge [data-route] canvas{height:16cqh}
+}
+@container(min-width:620px){
+ #bridge .on-screen #game-modal .game-modal-content{
+  display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:8px 24px;align-items:center;
+  max-width:780px;margin:auto
+ }
+ #bridge #game-modal #close-game{grid-column:2;grid-row:1;justify-self:center;margin:0}
+ #bridge .on-screen #game-modal .game-header{width:100%;grid-area:1/1}
+ #bridge .on-screen #game-modal .game-grid-wrap{width:min(100%,77cqh);grid-area:2/1}
+ #bridge .on-screen #game-modal .game-controls{grid-area:2/2}
+}
+#bridge .on-screen [data-dir] i{display:none}
+#bridge [data-dir=up]:after{content:'↑'}
+#bridge [data-dir=left]:after{content:'←'}
+#bridge [data-dir=right]:after{content:'→'}
+#bridge [data-dir=down]:after{content:'↓'}
+#bridge .on-screen .game-grid{margin-bottom:0}
+#bridge .on-screen .game-grid-wrap{touch-action:none}
+#bridge .on-screen .arcade .board button{border-radius:8px}
+#bridge .on-screen .arcade .board button[data-bot=true]{background:#412e22;border-color:#955f37}
+#bridge .on-screen .arcade .board button[data-bot=false]{background:#104353;border-color:#488999}
+#bridge .on-screen .arcade .board button:hover,#bridge .on-screen .crew-controls button:hover{background:#295874}
+
+/* Small glass controls keep their hit areas even on narrow viewports. */
+#bridge .conversation .dialogue{overscroll-behavior:contain;scrollbar-width:thin;line-height:1.48}
+#bridge .conversation .radio{position:sticky;bottom:0;background:#081724;padding:5px;border-radius:10px;z-index:1}
+#bridge .conversation .crew-controls button{flex:1;min-height:40px}
+#bridge .on-screen .readout{touch-action:pan-y;scrollbar-width:thin}
+#bridge .on-screen[data-device=games] .readout{touch-action:auto}
+#bridge .on-screen[data-device=contact] .readout{padding:12px 16px}
+#bridge .on-screen[data-device=contact] .contact-editorial-headline{letter-spacing:-.04em}
+#bridge .on-screen[data-device=games] .game-menu button:active{background:#285773}
+@container(max-width:480px){
+ #bridge .conversation .crew-controls{display:grid;grid-template-columns:repeat(3,1fr)}
+ #bridge .conversation .dialogue{height:clamp(107px,32cqh,174px)}
+ #bridge .conversation .readout{padding:10px}
+ #bridge .on-screen .terminal-top strong{overflow-wrap:anywhere}
+ #bridge .on-screen[data-device=contact] .terminal-top strong{display:none}
+ #bridge .on-screen .game-menu button{font-size:14px;min-height:64px}
+ #bridge .on-screen .arcade .board button{font-size:20px}
+ #bridge .on-screen #game-modal .game-grid-wrap{width:min(100%,51cqh)}
+}

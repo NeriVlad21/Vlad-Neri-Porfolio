@@ -1,11 +1,8 @@
 import * as T from './vendor/three/three.module.js';
-import {PLYLoader} from './vendor/three/PLYLoader.js';
-import {sky} from './orbit.js?v=cabin';
+import {sky} from './orbit.js?v=helm';
 
 export function bridge(canvas,prefs,select,hover,offline,projects){
   const renderer=new T.WebGLRenderer({canvas,antialias:prefs.graphics!=='Lite',powerPreference:'high-performance'});
-  // Start the scan transfer before baking the window and building the cabin.
-  const portrait=new PLYLoader().loadAsync('./assets/vlad_point_cloud.ply');
   canvas.addEventListener('webglcontextlost',offline,{once:true});
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(43,1,.08,100);
   scene.background=new T.Color(0x020611);
@@ -41,14 +38,23 @@ export function bridge(canvas,prefs,select,hover,offline,projects){
     shape.translate(0,0,-d/2);
     return mesh(p,shape,m,x,y,z);
   }
+  const barrel=new T.CylinderGeometry(1,1,1,48);
+  const spheres=new Map();
+  function sphereOf(r){
+    if(!spheres.has(r))spheres.set(r,new T.SphereGeometry(r,r>.18?40:20,r>.18?28:12));
+    return spheres.get(r);
+  }
   function cylinder(p,x,y,z,r,h,m){
-    return mesh(p,new T.CylinderGeometry(r,r,h,40),m,x,y,z);
+    const part=mesh(p,barrel,m,x,y,z);
+    part.scale.set(r,h,r);
+    return part;
   }
   function ball(p,x,y,z,r,m){
-    return mesh(p,new T.SphereGeometry(r,24,14),m,x,y,z);
+    // Keep local scale available for the non-uniform robot body shapes.
+    return mesh(p,sphereOf(r),m,x,y,z);
   }
-  function batch(p,items,color){
-    const set=new T.InstancedMesh(cube,typeof color==='number'?new T.MeshStandardMaterial({color}):color,items.length);
+  function batch(p,items,color,geometry=cube){
+    const set=new T.InstancedMesh(geometry,typeof color==='number'?new T.MeshStandardMaterial({color}):color,items.length);
     items.forEach(([x,y,z,w,h,d],i)=>set.setMatrixAt(i,new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z)));
     p.add(set);
   }
@@ -78,6 +84,10 @@ export function bridge(canvas,prefs,select,hover,offline,projects){
     const stone=mesh(scene,new T.IcosahedronGeometry(.015+(i%5)*.018,1),0x615d5c,-13+i*1.6,3.3+Math.sin(i*23)*2,-7-i%4);
     stone.scale.y=.65;stone.rotation.z=i;rocks.push(stone);
   }
+  // Off-axis window glints sit on a separate depth plane from the sky.
+  const glazing=new T.MeshPhysicalMaterial({color:0x8097a9,transparent:true,opacity:.052,
+    roughness:.14,metalness:.51,depthWrite:false});
+  mesh(scene,new T.PlaneGeometry(13.1,5.2),glazing,0,2.91,-4.69);
   const ambient=new T.HemisphereLight(0xcbe9ff,0x595675,1.75);
   scene.add(ambient);
   const sun=put(scene,new T.DirectionalLight(0xffdfb8,2.8),-5,7,-4);
@@ -101,12 +111,16 @@ export function bridge(canvas,prefs,select,hover,offline,projects){
   lamp(0,1.25,.35,0x8bb9ff,2);
   const titanium=0x899098, trim=0x49515a;
   const warm=luminous(0xffdfb3);
-  function halo(parent,x,y,z,w,h,color,opacity){
+  function glowMap(){
     const c=document.createElement('canvas');c.width=c.height=96;
     const g=c.getContext('2d'),grad=g.createRadialGradient(48,48,0,48,48,48);
     grad.addColorStop(0,'white');grad.addColorStop(.3,'#ffffff68');grad.addColorStop(1,'#ffffff00');
     g.fillStyle=grad;g.fillRect(0,0,96,96);
-    const sprite=put(parent,new T.Sprite(new T.SpriteMaterial({map:texture(c),color,transparent:true,opacity,blending:T.AdditiveBlending,depthWrite:false})),x,y,z);
+    return texture(c);
+  }
+  const falloff=glowMap();
+  function halo(parent,x,y,z,w,h,color,opacity){
+    const sprite=put(parent,new T.Sprite(new T.SpriteMaterial({map:falloff,color,transparent:true,opacity,blending:T.AdditiveBlending,depthWrite:false})),x,y,z);
     sprite.scale.set(w,h,1);sprite.raycast=()=>{};
     return sprite;
   }
@@ -177,7 +191,9 @@ export function bridge(canvas,prefs,select,hover,offline,projects){
     brush.fillStyle=i%2?'#ffffff09':'#0000002a';
     brush.fillRect(Math.random()*1100-76,Math.random()*512,Math.random()*80,.58);
   }
-  const alloy=new T.MeshStandardMaterial({map:texture(grain),metalness:.72,roughness:.4});
+  const brushed=texture(grain);
+  const alloy=new T.MeshStandardMaterial({map:brushed,bumpMap:brushed,bumpScale:.006,metalness:.72,roughness:.38});
+  bezel.bumpMap=brushed;bezel.bumpScale=.003;
   box(scene,0,-2.54,1,32,4.96,11,black);
   const top=mesh(scene,new T.PlaneGeometry(20,10),alloy,0,0,1);
   top.rotation.x=-Math.PI/2;
@@ -187,8 +203,18 @@ export function bridge(canvas,prefs,select,hover,offline,projects){
     box(scene,s*2.72,.02,4.65,5.4,.03,.035,black);
     box(scene,s*2.72,.02,4.72,5.4,.03,.014,steel);
   }
+  // A stitched non-metallic inset separates the work mat from the alloy desk.
+  const mat=new T.MeshStandardMaterial({color:0x141d27,metalness:.08,roughness:.78,
+    bumpMap:alloy.map,bumpScale:.003});
+  rounded(scene,0,.039,2.76,8.81,2.86,.012,.35,mat).rotation.x=-Math.PI/2;
+  batch(scene,Array.from({length:144},(_,i)=>[-3.99+i*.056,.064,4.13,.033,.004,.009]),0x425059);
   // Braided power runs follow the tabletop behind the instruments.
   for(const side of [-1,1]){
+    for(let i=0;i<4;i++){
+      const x=side*(5.45+i*.18);
+      cylinder(scene,x,.015,3.56,.053,.025,trim);
+      box(scene,x,.029,3.56,.071,.004,.012,black).rotation.y=i*.7;
+    }
     const cable=new T.CatmullRomCurve3([[side*3,.22,.2],[side*2.75,.09,-.46],[side*1.14,.09,-.8],[0,.24,-.42]].map(v=>new V(...v)));
     mesh(scene,new T.TubeGeometry(cable,32,.048,8),black,0,0,0);
   }
@@ -201,7 +227,9 @@ export function bridge(canvas,prefs,select,hover,offline,projects){
   function shadow(x,z,w,d){
     mesh(scene,new T.PlaneGeometry(w,d),shadowMat,x,.067,z).rotation.x=-Math.PI/2;
   }
-  const monitors=new Map();
+  const displayGlass=new T.MeshStandardMaterial({color:0x97aac2,metalness:.91,roughness:.18,
+    transparent:true,opacity:.075,depthWrite:false});
+  const screens=new Map(),monitors=[];
   function display(p,w,h,title,accent,draw){
     const monitor=p.name==='projects'||p.name==='tech-stack';
     const density=monitor&&prefs.graphics!=='Lite'?2:1;
@@ -221,7 +249,10 @@ export function bridge(canvas,prefs,select,hover,offline,projects){
     draw(g,text,map,c.height/density);
     const screen=surface(p,0,0,.111,w,h,map);
     screen.material.transparent=true;screen.material.opacity=.96;
-    if(monitor)monitors.set(p,{screen,w,h});
+    const cover=mesh(p,new T.PlaneGeometry(w,h),displayGlass,0,0,.114);
+    cover.renderOrder=1;
+    if(monitor)monitors.push(p);
+    screens.set(p.parent===scene?p:p.parent,{screen,w,h});
   }
   function monitor(id,x,y,z,w,h,angle){
     const p=device(id,x,y,z,angle);
@@ -277,11 +308,20 @@ export function bridge(canvas,prefs,select,hover,offline,projects){
     keys.push([(col-7)*.21,.126,(row-2)*.239,.184,.112,.20]);
     ink.fillText(rows[row][col]||'',col*100+50,row*100+61);
   }
-  batch(deck,keys,0x343e48);
+  // Shared tapered keycap with a recessed top and bevelled rim.
+  const cap=new T.BoxGeometry(1,1,1,4,4,4);
+  const v=cap.attributes.position;
+  for(let i=0;i<v.count;i++){
+    const x=v.getX(i),z=v.getZ(i),y=v.getY(i);
+    const inset=1-.19*(y+.5)-.15*Math.abs(x*z);
+    v.setXYZ(i,x*inset,y-.054*(1-4*x*x)*(1-4*z*z),z*inset);
+  }
+  cap.computeVertexNormals();
+  batch(deck,keys,0x414a56,cap);
   const keyMap=surface(deck,0,.184,0,3.15,1.195,texture(legends));
   keyMap.material.transparent=true;keyMap.rotation.x=-Math.PI/2;
   box(deck,0,.127,.478,1.433,.12,.20,trim);
-  box(deck,-1.47,.13,-.478,.19,.12,.21,orange);
+  const escapeKey=box(deck,-1.47,.13,-.478,.19,.12,.21,orange);escapeKey.userData.control='lights';
   const nav=device('navigation',0,.37,.97);
   shadow(0,.97,3.6,1.9);
   rounded(nav,0,0,-.055,2.92,.64,.26,.065,black);
@@ -289,8 +329,11 @@ export function bridge(canvas,prefs,select,hover,offline,projects){
   display(nav,2.21,.5,'Navigation','#b6dcea',(g,text)=>text('Set destination    →',46,183,62));
   for(const side of [-1,1]){
     cylinder(nav,side*1.28,0,.105,.12,.12,steel).rotation.x=Math.PI/2;
-    cylinder(nav,side*1.28,0,.176,.101,.025,black).rotation.x=Math.PI/2;
-    box(nav,side*1.28,.059,.193,.013,.057,.01,gold);
+    const dial=cylinder(nav,side*1.28,0,.176,.101,.025,black);
+    dial.rotation.x=Math.PI/2;dial.userData.control=side<0?'lights':'jump';
+    const mark=box(nav,side*1.28,.059,.193,.013,.057,.01,gold);
+    mark.userData.control=dial.userData.control;
+    ring(nav,side*1.28,0,.16,.126,.007,steel).userData.control=dial.userData.control;
   }
   function tablet(id,x,z,w,h,angle,title,color){
     const p=device(id,x,.129,z,angle);
@@ -298,6 +341,11 @@ export function bridge(canvas,prefs,select,hover,offline,projects){
     const face=put(p,new T.Group(),0,.13,0);face.rotation.x=-1.28;
     rounded(face,0,0,-.025,w+.159,h+.164,.156,.1,steel);
     rounded(face,0,0,.058,w+.133,h+.144,.041,.093,black);
+    // Machined chassis seam, port and speaker perforations.
+    box(face,0,-h/2-.098,-.026,.159,.006,.047,black);
+    for(const side of [-1,1]){
+      batch(face,Array.from({length:5},(_,i)=>[side*(.14+i*.037),-h/2-.098,-.026,.017,.005,.018]),black);
+    }
     display(face,w,h,id==='contact'?'Comms':id==='games'?'Games':'Media',color,(g,text,map,H)=>{
       text(title,47,H*.55,id==='contact'?169:116,'white',600);
       if(id==='contact'){
@@ -313,13 +361,21 @@ export function bridge(canvas,prefs,select,hover,offline,projects){
     return face;
   }
   tablet('experience',-3.32,3.06,1.83,1.06,.17,'TenthTide','#f8bc77');
-  tablet('contact',2.37,2.84,.78,1.37,-.14,'Contact','#99def9');
+  const phone=tablet('contact',2.37,2.84,.78,1.37,-.14,'Contact','#99def9');
+  rounded(phone,0,.727,.096,.148,.015,.004,.007,trim);
+  ball(phone,.125,.728,.105,.018,new T.MeshStandardMaterial({color:0x14273c,roughness:.09,metalness:.89}));
+
+  for(const y of [.14,.33])box(phone,-.49,y,0,.016,.14,.05,trim);
   const game=tablet('games',4.28,2.89,1.29,.81,-.19,'Arcade','#ffd68d');
   for(const s of [-1,1]){
     rounded(game,s*.846,0,0,.35,.964,.23,.13,0x95542d);
     cylinder(game,s*.848,s*.18,.158,.119,.1,black).rotation.x=Math.PI/2;
     cylinder(game,s*.848,s*.18,.221,.09,.04,trim).rotation.x=Math.PI/2;
     for(let j=0;j<4;j++)ball(game,s*.85+.086*Math.sin(j*1.57),-s*.17+.086*Math.cos(j*1.57),.14,.04,black);
+  }
+  for(const side of [-1,1]){
+    ring(game,side*.848,side*.18,.24,.076,.006,steel);
+    batch(game,Array.from({length:6},(_,i)=>[side*(.76+i*.034),-.396,.136,.014,.045,.009]),black);
   }
   const vault=device('education',-4.55,.19,1.52,.25);
   for(let i=0;i<3;i++){
@@ -363,47 +419,38 @@ export function bridge(canvas,prefs,select,hover,offline,projects){
     const a=i*Math.PI/8;
     box(hologram,.687*Math.sin(a),.352,.687*Math.cos(a),.045,.011,.029,i%4?trim:ice);
   }
-  portrait.then(geometry=>{
-      geometry.center();geometry.setIndex(null);
-      const color=geometry.getAttribute('color');
-      if(color)for(let i=0;i<color.count;i++){
-        const a=Math.min(1,.024+color.getX(i)*1.15);
-        color.setXYZ(i,a*.53,a*.92,a);
-      }
-      // Retain the scan coordinates. Modulate transmitted light across local height.
-      const cloud=new T.Points(geometry,new T.ShaderMaterial({
-        uniforms:{clock},transparent:true,depthWrite:false,vertexColors:true,
-        vertexShader:`
-          varying vec3 tint;
-          varying float height;
-          void main(){
-            height=position.y;
-            tint=color;
-            vec4 eye=modelViewMatrix*vec4(position,1.);
-            gl_Position=projectionMatrix*eye;
-            gl_PointSize=clamp(15./-eye.z,1.,3.5);
-          }`,
-        fragmentShader:`
-          varying vec3 tint;
-          varying float height;
-          uniform float clock;
-          void main(){
-            float scan=.78+.22*cos(height*205.-clock*2.);
-            float light=pow(tint.g,.78);
-            float sweep=exp(-50.*pow(abs(height-.8*sin(clock*.78)),2.));
-            float alpha=(.17+.30*light)*scan*smoothstep(-.89,-.62,height);
-            gl_FragColor=vec4(vec3(.055,.21,.32)+vec3(.59,.73,.82)*light+.12*sweep,alpha);
-          }`
-      }));
-      cloud.raycast=()=>{}; // The surrounding projection volume is already pickable.
-      cloud.scale.setScalar(1.23);holo.add(cloud);
-  }).catch(()=>{
-    const map=new T.TextureLoader().load('./profile.jpg');
-    map.colorSpace=T.SRGBColorSpace;
-    mesh(holo,new T.CircleGeometry(.88,64),new T.MeshBasicMaterial({
-      map,color:0x9dddfc,transparent:true,opacity:.72
-    }),0,0,0);
-  });
+  // Key only the white studio background. The original photograph supplies all facial detail.
+  const source=document.querySelector('.point-hero-fallback');
+  const photo=new T.Texture(source);
+  photo.colorSpace=T.SRGBColorSpace;
+  const projection=mesh(holo,new T.PlaneGeometry(2.34,2.34),new T.ShaderMaterial({
+    transparent:true,depthWrite:false, uniforms:{clock,photo:{value:photo}},
+    vertexShader:`varying vec2 v;
+      void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 v;
+      uniform sampler2D photo;
+      uniform float clock;
+      void main(){
+        vec3 rgb=texture2D(photo,v).rgb;
+        float mask=1.-smoothstep(.77,.95,min(rgb.r,min(rgb.g,rgb.b)));
+        float light=dot(rgb,vec3(.299,.587,.114));
+        vec3 tint=vec3(.007,.046,.077)+vec3(.82,1.42,1.64)*pow(light,.78);
+        float scan=.94+.06*sin(v.y*810.-clock*2.);
+        float sweep=1.-smoothstep(0.,.075,abs(v.y-fract(clock*.14)));
+        float fade=smoothstep(.01,.17,v.y)*smoothstep(0.,.15,min(v.x,1.-v.x));
+        gl_FragColor=vec4(tint+.095*sweep,.94*mask*fade*scan);
+        #include <colorspace_fragment>
+      }`
+  }),0,0,0);
+  projection.renderOrder=2;
+  projection.visible=false;
+  function revealPortrait(){
+    photo.needsUpdate=true;
+    projection.visible=true;
+  }
+  if(source.complete&&source.naturalWidth)revealPortrait();
+  else source.addEventListener('load',revealPortrait,{once:true});
+  halo(holo,0,0,-.13,2.45,2.85,0x37ceff,.22);
   // Enamel housings, lens stacks and induction docks
   const enamel=new T.MeshStandardMaterial({color:0xe4dfd3,roughness:.24,metalness:.22});
   const glass=new T.MeshStandardMaterial({color:0x020914,roughness:.24,metalness:.19});
@@ -417,8 +464,10 @@ export function bridge(canvas,prefs,select,hover,offline,projects){
     ring(p,0,.099,0,r*.68,.009,ice).rotation.x=Math.PI/2;
     box(p,0,.011,r,.11,.017,.009,gold);
   }
+  const base=device('base',-2.49,.13,1.53,.28);
+  base.name='mango';
   const mango=device('mango',-2.49,.13,1.53,.28);
-  shadow(-2.49,1.53,1.95,1.5);dock(mango,.56);
+  shadow(-2.49,1.53,1.95,1.5);dock(base,.56);
   const head=put(mango,new T.Group(),0,.94,0);
   ball(head,0,0,0,.439,enamel).scale.set(1.12,.89,.85);
   mesh(head,new T.SphereGeometry(.446,48,20,0,Math.PI*2,0,1.14),orange,0,0,0).scale.set(1.12,.89,.85);
@@ -451,31 +500,92 @@ export function bridge(canvas,prefs,select,hover,offline,projects){
     for(const finger of [-1,0,1])ball(pivot,s*.15+finger*.044,-.314,.099,.022,black).scale.y=2;
   }
   const arm=arms[0];
+  const smile=mesh(head,new T.TorusGeometry(.064,.008,8,28,Math.PI),ice,0,-.066,.416);
+  smile.rotation.z=Math.PI;
   const pad=device('droneDock',4.98,.13,1.22);
   pad.name='pixel';dock(pad,.42);shadow(4.98,1.22,1.2,.91);
   const drone=device('pixel',5,2.75,.26);
+  const rotors=put(drone,new T.Group(),0,0,0);
   ball(drone,0,0,0,.251,enamel).scale.x=1.12;
   ball(drone,0,0,.128,.196,glass);
   ring(drone,0,0,.286,.119,.019,steel);
-  ring(drone,0,0,.316,.085,.012,gold);
-  ball(drone,0,0,.318,.039,gold);
+  const iris=ring(drone,0,0,.316,.085,.012,gold);
+  const pupil=ball(drone,0,0,.318,.039,gold);
   halo(drone,0,0,.369,.41,.41,0xffa443,.64);
   for(const s of [-1,1]){
-    cylinder(drone,s*.314,.014,0,.041,.26,trim).rotation.z=Math.PI/2;
-    ring(drone,s*.456,0,0,.141,.042,black).rotation.x=Math.PI/2;
-    ring(drone,s*.456,-.033,0,.149,.009,ice).rotation.x=Math.PI/2;
-    cylinder(drone,s*.456,0,0,.041,.092,steel);
-    halo(drone,s*.456,-.04,0,.31,.105,0x7beaff,.52);
+    cylinder(rotors,s*.314,.014,0,.041,.26,trim).rotation.z=Math.PI/2;
+    ring(rotors,s*.456,0,0,.141,.042,black).rotation.x=Math.PI/2;
+    ring(rotors,s*.456,-.033,0,.149,.009,ice).rotation.x=Math.PI/2;
+    cylinder(rotors,s*.456,0,0,.041,.092,steel);
+    halo(rotors,s*.456,-.04,0,.31,.105,0x7beaff,.52);
   }
   const beam=mesh(drone,new T.CylinderGeometry(.012,.27,1.99,24,1,true),new T.MeshBasicMaterial({transparent:true,opacity:.049,color:0x77eeff,depthWrite:false}),0,-1.16,0);
   beam.raycast=()=>{};
+  // Retractable instrument displays and projected companion readouts.
+  function readout(owner,w,h,x,y,z,tilt,side=false){
+    const frame=put(owner,new T.Group(),x,y,z);
+    frame.rotation.x=tilt;
+    if(!side){
+      rounded(frame,0,0,-.077,w+.1,h+.11,.09,.045,bezel);
+      rounded(frame,0,0,-.03,w+.044,h+.048,.018,.025,black);
+      cylinder(frame,0,-h/2-.025,-.07,.05,w*.89,steel).rotation.z=Math.PI/2;
+    }
+    const screen=put(frame,new T.Object3D(),0,0,.003);
+    frame.visible=false;
+    screens.set(owner,{screen,w,h,frame,side});
+  }
+  readout(vault,1.6,1,0,.89,-.12,-.34);
+  readout(deck,2.72,1.32,0,.92,-.63,-.45);
+  readout(nav,2.15,1.15,0,.89,0,.25);
+  for(const unit of [mango,drone,hologram])readout(unit,1.6,1.68,0,0,0,0,true);
+  const pilots=[mango,drone];
+  for(const unit of pilots){
+    unit.userData.mode='patrol';
+    unit.userData.until=0;
+    unit.userData.shade=mesh(scene,new T.PlaneGeometry(1.44,.93),shadowMat.clone(),0,.072,0);
+    unit.userData.shade.rotation.x=-Math.PI/2;
+  }
+  function command(id,action){
+    const unit=devices[id];
+    if(!pilots.includes(unit))return;
+    if(['dock','patrol','left','right'].includes(action))unit.userData.mode=action;
+    unit.userData.emotion=action;
+    unit.userData.until=time+2.65;
+    if(unit===mango)wave=time+2.4;
+  }
+  const destination=new V();
+  function pilot(unit,t,dt,motion){
+    const data=unit.userData,isDrone=unit===drone;
+    const mode=data.mode,home=isDrone?pad:base;
+    const docked=mode==='dock';
+    const side=mode==='left'?-1:mode==='right'?1:0;
+    if(docked)destination.copy(home.position).y+=isDrone?.36:0;
+    else if(isDrone){
+      destination.set(side?side*3.74:4.88*Math.cos(t*.18),3.42+.11*Math.sin(t*2),.85+.36*Math.sin(t*.29));
+    }else{
+      destination.set(side?side*1.75:-2.49+.55*Math.sin(t*.43),.25+.05*Math.sin(t*2),side?1.82:1.53+.28*Math.sin(t*.55));
+    }
+    const directed=['left','right','dock'].includes(mode);
+    if(mode==='manual')destination.copy(data.point);
+    const frozen=(focus===unit&&!directed)||hovered===unit.name||(focus&&focus!==unit&&isDrone&&!docked);
+    if(!frozen||mode==='manual'){
+      // Lift above the console while crossing the desk.
+      if(!isDrone&&Math.abs(unit.position.x-destination.x)>.54)destination.y+=.56;
+      if(isDrone&&docked&&Math.abs(unit.position.x-home.position.x)>.38)destination.y=3.44;
+      if(isDrone&&!docked&&unit.position.y<3.08)destination.x=home.position.x;
+      unit.position.lerp(destination,motion?1-Math.exp(-dt*1.8):1);
+    }
+    data.shade.position.set(unit.position.x,.072,unit.position.z);
+    data.shade.material.opacity=Math.min(.85,.43/unit.position.y);
+    return motion&&t<data.until?data.emotion:'';
+  }
   // Static key-light pass. Moving parts retain local contact shadows.
   renderer.shadowMap.type=T.PCFShadowMap;
   renderer.shadowMap.autoUpdate=false;
   sun.castShadow=true;
   Object.assign(sun.shadow.camera,{left:-8,right:8,top:7,bottom:-7,near:.2,far:21});
   sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.mapSize.setScalar(innerWidth<700?512:1024);
+  sun.shadow.mapSize.setScalar(Math.min(1536,renderer.capabilities.maxTextureSize));
   sun.shadow.normalBias=.018;
   sun.shadow.radius=3;
   scene.traverse(obj=>{
@@ -493,15 +603,27 @@ export function bridge(canvas,prefs,select,hover,offline,projects){
   // Keeping the perspective divisor lets the browser hit-test the tilted display.
   const clip=new T.Matrix4(),local=new T.Matrix4(),viewport=new T.Matrix4();
   const fromPosition=new V(),fromAim=new V();
+  const fromUp=new V(),up=new V(),shift=new V();
   let fromFov,screenElement,screenView;
   function sizeView(){
     if(!screenView)return;
+    if(screenView.side){
+      const tall=camera.aspect<1.08;
+      const scale=focus===hologram?1.65:1;
+      screenView.h=(tall?1.62:1.86)*scale;
+      screenView.w=(tall?Math.min(2.55,camera.aspect*3.4):Math.min(2.84,camera.aspect*1.26))*scale;
+      screenView.frame.position.set(tall?0:screenView.w/2+.84*scale,
+        (focus===hologram?1.46:focus===mango?.74:0)-(tall?1.62*scale:0),(tall?1.06:.52)*scale);
+      screenView.frame.userData.tilt=new T.Quaternion().setFromAxisAngle(new V(1,0,0),tall?-.24:-.08);
+    }
     const {w,h}=screenView;
     const aspect=camera.aspect;
     // On tall phones the display extends beyond the sides. Reflow the app
     // into the central visible area instead of scaling all the text down.
-    const portrait=aspect<w/h*.86;
-    const fit=portrait?canvas.clientHeight*.86/h:Math.min(canvas.clientWidth*.91/w,canvas.clientHeight*.86/h);
+    const portrait=!screenView.side&&focus!==devices.contact&&aspect<w/h*.76;
+    const narrowPhone=focus===devices.contact&&canvas.clientWidth<460;
+    const fit=screenView.side?canvas.clientHeight*(aspect<1.08?.455:.706)/h:
+      narrowPhone?Math.min(canvas.clientHeight*.84/h,canvas.clientWidth*.91/w):portrait?canvas.clientHeight*.81/h:Math.min(canvas.clientWidth*(focus===devices.games?.72:.88)/w,canvas.clientHeight*.8/h);
     screenView.width=portrait?canvas.clientWidth:Math.round(w*fit);
     screenView.height=Math.round(h*fit);
     screenView.units=1/fit;
@@ -521,15 +643,43 @@ export function bridge(canvas,prefs,select,hover,offline,projects){
     clip.multiplyScalar(1/m[15]);
     screenElement.style.transform='matrix3d('+m.join(',')+')';
   }
+  // Sample sustained frame cost only in the moving overview. Never downscale the DOM glass.
+  let budget=0,samples=0,total=0,graphicsMode;
+  function applyDetail(){
+    const sparse=budget>0||prefs.graphics==='Lite';
+    stars.setDrawRange(0,sparse?320:900);
+    streaks.setDrawRange(0,sparse?380:1040);
+    rocks.forEach((r,i)=>r.visible=prefs.route!==5&&(!sparse||i%3===0));
+    sparks.visible=!sparse||focus===hologram;
+    glazing.visible=!sparse;
+  }
+  function measure(ms){
+    if(focus||jump||!prefs.motion||prefs.graphics==='Lite'||ms>500)return;
+    total+=ms;
+    if(++samples<75)return;
+    const mean=total/samples;
+    const next=T.MathUtils.clamp(budget+(mean>26?1:mean<19?-1:0),0,3);
+    total=samples=0;
+    if(next===budget)return;
+    budget=next;applyDetail();resize();
+  }
   function resize(){
     camera.aspect=canvas.clientWidth/canvas.clientHeight;
-    const ratio=prefs.graphics==='High'?Math.max(1.35,devicePixelRatio):devicePixelRatio;
-    renderer.setPixelRatio(Math.min(ratio,{High:2,Balanced:1.35,Lite:1}[prefs.graphics]));
+    const ceiling={High:2.5,Balanced:1.75,Lite:1}[prefs.graphics];
+    const pixels={High:5200000,Balanced:3300000,Lite:1700000}[prefs.graphics];
+    const maxRatio=Math.sqrt(pixels/(canvas.clientWidth*canvas.clientHeight));
+    const native=Math.max(prefs.graphics==='High'?1.35:1,devicePixelRatio);
+    const ratio=Math.min(native,ceiling,maxRatio);
+    const adjusted=budget<2?ratio:Math.max(.85,ratio*(budget===2?.86:.72));
+    if(Math.abs(renderer.getPixelRatio()-adjusted)>.01)renderer.setPixelRatio(adjusted);
     renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);
     sizeView();
     camera.updateProjectionMatrix();
   }
   function configure(){
+    if(graphicsMode!==prefs.graphics){
+      graphicsMode=prefs.graphics;budget=samples=total=0;
+    }
     resize();
     renderer.shadowMap.enabled=prefs.graphics!=='Lite';
     renderer.shadowMap.needsUpdate=true;
@@ -540,14 +690,23 @@ export function bridge(canvas,prefs,select,hover,offline,projects){
     sun.intensity=mode==='Night'?.35:2.8;
     fill.intensity=mode==='Night'?.4:mode==='Amber'?.8:1.3;
     fill.color.set(mode==='Amber'?0xffbd71:0x9bcaff);
-    rocks.forEach((r,i)=>r.visible=prefs.route!==5&&(prefs.graphics!=='Lite'||i%3===0));
+    applyDetail();
   }
+  function track(e){
+    if(focus===mango||focus===drone)pointer.set(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight);
+  }
+  window.addEventListener('pointermove',track);
   configure();window.addEventListener('resize',resize);
+  let control;
   function pick(e){
     pointer.set(e.clientX/canvas.clientWidth*2-1,1-2*e.clientY/canvas.clientHeight);
     ray.setFromCamera(pointer,camera);
     ray.params.Points.threshold=.04;
-    let obj=ray.intersectObjects(targets,true).find(hit=>hit.object.visible)?.object;
+    let obj=ray.intersectObjects(targets,true).find(({object})=>{
+      for(let node=object;node;node=node.parent)if(!node.visible)return false;
+      return true;
+    })?.object;
+    control=obj?.userData.control;
     while(obj&&obj.parent!==scene)obj=obj.parent;
     return obj?.name;
   }
@@ -561,7 +720,9 @@ export function bridge(canvas,prefs,select,hover,offline,projects){
     fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(fingers.size===2)span=pinchDistance();
     canvas.setPointerCapture(e.pointerId);
-    drag={x:e.clientX,y:e.clientY,pan:pan.clone(),moved:false};
+    const selected=pick(e);
+    drag={x:e.clientX,y:e.clientY,pan:pan.clone(),moved:false,selected,control,
+      origin:selected==='mango'?mango.position.clone():null};
   };
   canvas.onpointermove=e=>{
     if(fingers.has(e.pointerId))fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -574,14 +735,24 @@ export function bridge(canvas,prefs,select,hover,offline,projects){
     if(drag){
       const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
       if(Math.hypot(dx,dy)>5)drag.moved=true;
+      if(drag.origin){
+        if(!drag.moved)return;
+        const unit=2*camera.position.distanceTo(drag.origin)*Math.tan(camera.fov*Math.PI/360)/canvas.clientHeight;
+        const x=T.MathUtils.clamp(drag.origin.x+dx*unit,-3.5,3.5);
+        const z=T.MathUtils.clamp(drag.origin.z+dy*unit*2.4,1.42,1.94);
+        mango.userData.point=new V(x,Math.abs(x)<1.65?.51:.26,z);
+        mango.userData.mode='manual';
+        hover(null,0,0);return;
+      }
       pan.set(T.MathUtils.clamp(drag.pan.x-dx*10/innerWidth,-4.15,4.15),T.MathUtils.clamp(drag.pan.y+dy*5/innerHeight,-1.32,1.9));
       hover(null,0,0);return;
     }
-    if(pending)return;
+    if(pending||focus)return;
     pending=true;
     requestAnimationFrame(()=>{
       pending=false;
-      hovered=pick(e);hover(hovered,e.clientX,e.clientY);
+      if(focus)return;
+      hovered=pick(e);hover(control||hovered,e.clientX,e.clientY);
       canvas.style.cursor=hovered?'pointer':'grab';
     });
   };
@@ -590,29 +761,36 @@ export function bridge(canvas,prefs,select,hover,offline,projects){
   canvas.onpointerup=e=>{
     if(fingers.size>1)drag=null;
     fingers.delete(e.pointerId);
-    if(drag&&!drag.moved){const id=pick(e);if(id)select(id);}
+    if(drag&&!drag.moved&&drag.selected)select(drag.control||drag.selected);
     drag=null;
   };
   canvas.onwheel=e=>{
     e.preventDefault();
     prefs.zoom=T.MathUtils.clamp(prefs.zoom-e.deltaY*.0009,.8,1.65);
   };
+  const previews=new Map();
+  function preview(index){
+    if(!previews.has(index))previews.set(index,sky(index,.2));
+    return previews.get(index);
+  }
   function swapSky(){
     const old=windowArt.material.map;
     windowArt.material.map=texture(sky(prefs.route));old.dispose();configure();
   }
   function animate(now){
+    if(document.hidden)return;
     frame=requestAnimationFrame(animate);
     const elapsed=now-previous;
     const firstFrame=previous===0;
     const companion=focus===mango||focus===drone;
-    const behindPanel=focus&&!companion&&now-focusTime>850;
-    if(document.hidden||elapsed<(behindPanel?80:!prefs.motion?65:prefs.graphics==='Lite'?32:15))return;
+    const behindPanel=focus&&!companion&&focus!==hologram&&now-focusTime>850;
+    if(document.hidden||(!firstFrame&&elapsed<(behindPanel?80:!prefs.motion?65:prefs.graphics==='Lite'?32:15)))return;
+    measure(elapsed);
     previous=now;
-    const dt=Math.min(.08,elapsed/1000),motion=prefs.motion;
+    const dt=Math.min(.1,elapsed/1000),motion=prefs.motion;
     if(motion)time+=dt;
     const t=time;
-    for(const monitor of monitors.keys()){
+    for(const monitor of monitors){
       const led=monitor.userData.led.material;
       led.opacity+=((!focus&&hovered===monitor?.9:.18)-led.opacity)*(motion?1-Math.exp(-dt*12):1);
     }
@@ -628,6 +806,8 @@ export function bridge(canvas,prefs,select,hover,offline,projects){
     windowArt.material.color.setScalar(1-warp*.85);
     dust.rotation.z=t*.002;
     dust.position.x=Math.sin(t*.058)*.8;
+    dust.position.y=Math.cos(t*.09)*.12;
+    dust.position.z=Math.sin(t*.13)*.51;
     windowArt.position.x=Math.sin(t*.032)*.46;
     dust.material.size=.026+warp*.08;
     dust.scale.set(1+warp*2,1+warp*2,1);
@@ -637,47 +817,52 @@ export function bridge(canvas,prefs,select,hover,offline,projects){
     holo.rotation.y=Math.sin(t*.65)*.24-.16;
     holo.position.y=1.47+Math.sin(t*1.7)*.036;
     clock.value=t;emitter.material.opacity=.8+.09*Math.sin(t*2);
-    if(motion&&prefs.graphics!=='Lite')projectDust(t);
+    if(motion&&prefs.graphics!=='Lite'&&(!focus||focus===hologram))projectDust(t);
     sparks.rotation.y=t*.085;
-    head.rotation.y=motion?pointer.x*.5-.14:0;
-    head.rotation.x=motion?-pointer.y*.24-.18:0;
-    head.position.y=.94+Math.sin(t*2.5)*.023;
-    eyes.forEach(eye=>eye.scale.y=motion?1.33-1.2*Math.max(0,1-Math.abs(t%4.5-.11)/.1):1.33);
-    const waveAngle=motion&&(t<wave||hovered==='mango')?-1.84+Math.sin(t*10)*.4:0;
-    arm.rotation.z+=(waveAngle-arm.rotation.z)*(1-Math.exp(-dt*12));
-    if(focus!==drone&&hovered!=='pixel'){
-      const drift=1-Math.exp(-dt*3.6);
-      drone.position.x+=(4.88*Math.cos(t*.18)-drone.position.x)*drift;
-      drone.position.y+=(3.49+Math.sin(t*1.95)*.112-drone.position.y)*drift;
-      drone.position.z+=(.2+Math.sin(t*.29)*.42-drone.position.z)*drift;
-    }
-    drone.rotation.z=Math.sin(t*1.4)*.09;
-    drone.rotation.y=Math.sin(t*.67)*.19;
-    beam.visible=motion&&Math.sin(t*1.22)>.4;
+    escapeKey.position.y+=((hovered==='settings'&&control==='lights'?.098:.13)-escapeKey.position.y)*.35;
+    const mood=pilot(mango,t,dt,motion),pulse=pilot(drone,t,dt,motion);
+    const dance=mood==='dance'||mood==='celebrate';
+    const follow=motion?1-Math.exp(-dt*7):1;
+    const greeting=!focus&&Math.abs(drone.position.x-mango.position.x)<.76&&drone.position.y>2.9;
+    head.rotation.y+=((motion?(greeting?drone.position.x-mango.position.x:pointer.x*.49-.14):0)-head.rotation.y)*follow;
+    head.rotation.x+=((motion?-pointer.y*.24-(greeting?.56:.18):0)-head.rotation.x)*follow;
+    head.rotation.z=dance?Math.sin(t*9)*.27:hovered==='mango'?.13:0;
+    head.position.y=.94+Math.sin(t*2.5)*.023+(dance?.08*Math.abs(Math.sin(t*8)):0);
+    eyes.forEach(eye=>eye.scale.y=motion?(mood?.78:1.33)*(1-.93*Math.max(0,1-Math.abs(t%4.5-.11)/.1)):1.33);
+    smile.scale.y=dance?1.2:mood?.8:.36;
+    const waveAngle=motion&&(t<wave||greeting||hovered==='mango')?-1.84+Math.sin(t*10)*.4:0;
+    arm.rotation.z+=(waveAngle-arm.rotation.z)*follow;
+    arms[1].rotation.z+=((dance?1.7+.42*Math.cos(t*10):0)-arms[1].rotation.z)*follow;
+    const spinning=pulse==='dance'||pulse==='celebrate';
+    rotors.rotation.z=spinning?.46*Math.sin(t*9):pulse==='wave'?.28*Math.sin(t*8):focus===drone?0:Math.sin(t*1.4)*.09;
+    drone.rotation.y=focus===drone?0:Math.sin(t*.67)*.19+pointer.x*.23;
+    iris.scale.y=motion&&t%3.2<.12?.15:pulse?.72:1;
+    pupil.position.x=.028*pointer.x;
+    pupil.position.y=.028*pointer.y;
+    iris.rotation.x=spinning?Math.sin(t*10):0;
+    beam.visible=motion&&drone.position.y>2&&(pulse||greeting||Math.sin(t*1.22)>.4);
     const mobile=camera.aspect<.9;
     const damp=motion?1-Math.exp(-dt*(drag?16:5.8)):1;
     if(screenView){
-      const {screen,units}=screenView;
-      screen.getWorldPosition(aim);
-      const distance=canvas.clientHeight*units/(2*Math.tan(Math.PI/5));
-      screen.getWorldDirection(goal).multiplyScalar(distance).add(aim);
-    }else if(focus){
-      aim.copy(focus.position);
-      if(focus===hologram)aim.y+=1.35;
-      if(focus===mango)aim.y+=.62;
-      const tabletop=aim.y<.65;
-      const distance=focus===main?5.45:companion?3.6:4;
-      goal.set(aim.x*.78,aim.y+(tabletop?3.75:1),aim.z+(tabletop?2.48:distance)*(mobile?1.6:1));
-      if(companion){
-        if(mobile)aim.y-=1.56;
-        else aim.x+=Math.min(camera.aspect,2.1)*.62;
+      const {screen,units,side,frame}=screenView;
+      if(side){
+        frame.quaternion.copy(focus.quaternion).invert().multiply(frame.userData.tilt);
       }
+      if(frame&&!side)frame.scale.y=motion?.01+.99*T.MathUtils.smoothstep(now-focusTime,40,595):1;
+      screen.getWorldPosition(aim);
+      up.set(0,1,0).transformDirection(screen.matrixWorld);
+      if(side){
+        if(camera.aspect<1.08)aim.addScaledVector(up,screenView.h*.55);
+        else aim.addScaledVector(shift.set(1,0,0).transformDirection(screen.matrixWorld),-screenView.w*.5);
+      }
+      const distance=canvas.clientHeight*units/(2*Math.tan(Math.PI/6));
+      screen.getWorldDirection(goal).multiplyScalar(distance).add(aim);
     }else{
       aim.set(pan.x,1.53+pan.y,0);
       goal.copy(start);
       if(mobile){
-        goal.z=11.65;
-        goal.y=5.5;
+        goal.z=11.85;
+        goal.y=5.95;
         aim.y=1.48;
         aim.y+=pan.y;
       }
@@ -690,12 +875,14 @@ export function bridge(canvas,prefs,select,hover,offline,projects){
       const ease=progress*progress*(3-2*progress);
       camera.position.lerpVectors(fromPosition,goal,ease);
       look.lerpVectors(fromAim,aim,ease);
-      camera.fov=T.MathUtils.lerp(fromFov,72,ease);
+      camera.fov=T.MathUtils.lerp(fromFov,60,ease);
+      camera.up.lerpVectors(fromUp,up,ease).normalize();
       const blend=T.MathUtils.smoothstep(progress,.63,.94);
       screenElement.style.opacity=String(blend);
-      screenView.screen.material.opacity=.96*(1-blend);
+      if(!screenView.frame)screenView.screen.material.opacity=.96*(1-blend);
       screenElement.style.pointerEvents=progress>.8?'auto':'none';
     }else{
+      camera.up.lerp(up.set(0,1,0),firstFrame?1:damp).normalize();
       camera.position.lerp(goal,firstFrame?1:damp);look.lerp(aim,firstFrame?1:damp);
       camera.fov+=((fov+warp*22)/(focus?1:prefs.zoom)-camera.fov)*(firstFrame?1:damp);
     }
@@ -704,17 +891,28 @@ export function bridge(canvas,prefs,select,hover,offline,projects){
     renderer.render(scene,camera);
     if(screenView)projectScreen();
   }
+  function resume(){
+    cancelAnimationFrame(frame);
+    if(!document.hidden){previous=performance.now();frame=requestAnimationFrame(animate);}
+  }
+  document.addEventListener('visibilitychange',resume);
   animate(performance.now());
   return {
-    configure,
+    configure,preview,
     focus(id,element){
-      if(screenView)screenView.screen.material.opacity=.96;
+      if(screenView){
+        if(screenView.frame)screenView.frame.visible=false;
+        else screenView.screen.material.opacity=.96;
+      }
       hovered='';
       screenElement?.removeAttribute('style');
       focus=devices[id];focusTime=performance.now();if(id==='mango')wave=time+3;
-      screenView=monitors.get(focus);
+      screenView=screens.get(focus);
+      applyDetail();
       screenElement=screenView?element:null;
       if(screenView){
+        if(screenView.frame)screenView.frame.visible=true;
+        fromUp.copy(camera.up);
         fromPosition.copy(camera.position);fromAim.copy(look);fromFov=camera.fov;
         screenElement.style.opacity='0';
         sizeView();
@@ -724,7 +922,7 @@ export function bridge(canvas,prefs,select,hover,offline,projects){
     bay(side){pan.set(side*3.72,0);pointer.set(0,0);},
     reset(){pan.set(0,0);pointer.set(0,0);},
     travel(){if(prefs.motion)jump=1.2;else swapSky();},
-    react(){wave=time+3;},
-    stop(){cancelAnimationFrame(frame);window.removeEventListener('resize',resize);renderer.dispose();}
+    command,react(id='mango'){command(id,'celebrate');},
+    stop(){document.removeEventListener("visibilitychange",resume);window.removeEventListener("pointermove",track);cancelAnimationFrame(frame);window.removeEventListener('resize',resize);renderer.dispose();}
   };
 }
