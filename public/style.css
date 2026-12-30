@@ -7752,3 +7752,13 @@ body.light-mode .contact-form-card::before {
         animation: none;
     }
 }
+
+@media(max-width:520px) {
+  .top-bar-nav:has(.return-desk) { gap:10px }
+  .top-bar-nav a.return-desk:not(.top-bar-cta) { font-size:11px; letter-spacing:.02em }
+}
+@media(max-width:370px) {
+  .top-bar:has(.return-desk) { padding-inline:8px 42px; gap:4px }
+  .top-bar:has(.return-desk) .top-bar-brand { font-size:16px; white-space:nowrap }
+  .top-bar-nav:has(.return-desk) .top-bar-cta { padding-inline:8px; font-size:12px }
+}

@@ -24,21 +24,65 @@ import { initMascot } from './mascot.js';
 
 const FORM_ENDPOINT = CONTACT_WORKER_ENDPOINT;
 
-document.addEventListener('DOMContentLoaded', () => {
+function recommendDesk(reducedMotion) {
+  if (reducedMotion || navigator.connection?.saveData ||
+      navigator.deviceMemory < 4 || navigator.hardwareConcurrency < 4) return false;
+
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+    if (!gl) return false;
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function selectPortfolio(reducedMotion) {
+  const params = new URLSearchParams(location.search);
+  if (!document.querySelector('#point-portrait') || location.hash ||
+      ['inquiry', 'topic', 'type', 'play2048'].some(key => params.has(key))) return false;
+
+  const preference = 'vlad.portfolio.mode';
+  let mode = ['classic', 'desk'].find(key => params.has(key));
+  if (!mode) {
+    try { mode = localStorage.getItem(preference); } catch {}
+    if (mode === 'desk' || mode === 'classic') return mode === 'desk';
+
+    const dialog = document.querySelector('#portfolio-choice');
+    if (!dialog?.showModal) return false;
+    const suggested = recommendDesk(reducedMotion) ? 'desk' : 'classic';
+    const button = dialog.querySelector('button[value="' + suggested + '"]');
+    button.querySelector('small').hidden = false;
+    button.autofocus = true;
+    dialog.showModal();
+    await new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
+    mode = dialog.returnValue;
+    if (!mode) return false;
+  }
+  try { localStorage.setItem(preference, mode); } catch {}
+  return mode === 'desk';
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
   const body = document.body;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const desk = !!document.querySelector('#point-portrait') && !location.hash &&
-    !['classic','inquiry','topic','type','play2048'].some(key => new URLSearchParams(location.search).has(key));
+  const desk = await selectPortfolio(reducedMotion);
   const finePointer = !desk && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
   if (desk) {
+    // Fragment-only navigation reuses the current document. Route classic sections on load.
+    window.addEventListener('hashchange', () => {
+      if (location.hash && document.getElementById(location.hash.slice(1))) location.reload();
+    });
     import('./desk.js?v=station').then(m => m.mountDesk(PROJECTS)).catch(error => {
       console.error(error);
       location.replace('?classic');
     });
   } else {
     import('./portrait.js?v=section-particle-fade').then(({ initPortrait }) => initPortrait({ reducedMotion })).catch(console.error);
-    document.querySelector('.top-bar-nav')?.insertAdjacentHTML('afterbegin','<a href="./" class="return-desk">Space desk</a>');
+    document.querySelector('.top-bar-nav')?.insertAdjacentHTML('afterbegin','<a href="./?desk" class="return-desk">Space Desk</a>');
   }
 
   // Helper: Clean failsafe handler when images finish loading or fail

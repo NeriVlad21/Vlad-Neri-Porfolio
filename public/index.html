@@ -26,10 +26,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link rel="stylesheet" href="./style.css?v=particle-trail">
-    <link rel="stylesheet" href="./assets/desk.css?v=station">
+    <link rel="stylesheet" href="./style.css?v=choice">
+    <link rel="stylesheet" href="./assets/desk.css?v=choice">
     <link rel="preload" href="./profile.jpg" as="image" fetchpriority="high">
-    <link rel="modulepreload" href="./assets/desk.js?v=station">
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -91,6 +90,26 @@
     </script>
 </head>
 <body id="top" class="bg-mode-hyperspace">
+    <dialog id="portfolio-choice" aria-labelledby="choice-title" aria-describedby="choice-note">
+        <form method="dialog">
+            <h1 id="choice-title">Explore Vlad Neri’s portfolio</h1>
+            <div class="mode-options">
+                <button value="desk">
+                    <img loading="lazy" src="./assets/desk-preview.jpg" alt="" width="1000" height="630">
+                    <small hidden>Recommended</small>
+                    <strong>Space Desk</strong>
+                    <span>Explore an interactive 3D spacecraft.</span>
+                </button>
+                <button value="classic">
+                    <img loading="lazy" src="./assets/classic-preview.jpg" alt="" width="1000" height="555">
+                    <small hidden>Recommended</small>
+                    <strong>Classic Portfolio</strong>
+                    <span>Browse projects, experience and résumé.</span>
+                </button>
+            </div>
+            <p id="choice-note">Your choice is saved on this device. Switch anytime from the top bar.</p>
+        </form>
+    </dialog>
     <a href="#main-content" class="skip-link">Skip to main content</a>
 
     <!-- Top Scroll Progress Line -->
@@ -894,6 +913,6 @@
         </div>
     </div>
 
-    <script type="module" src="./assets/app.js?v=station"></script>
+    <script type="module" src="./assets/app.js?v=choice"></script>
 </body>
 </html>
