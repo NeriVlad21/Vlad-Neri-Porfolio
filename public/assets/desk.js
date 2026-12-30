@@ -44,7 +44,7 @@ export function mountDesk(projects) {
       <div class="telemetry"><button data-action="reset" title="Reset camera" aria-label="Reset camera">${icon('reset')}</button><time></time></div>
     </div>
     <div id="terminal" role="dialog" aria-modal="true" aria-labelledby="station-name" hidden>
-      <div class="terminal-box"><div class="terminal-top"><button data-go="menu">☰ Stations</button><strong id="station-name"></strong><button data-action="keys" title="Use the 3D keyboard" aria-label="3D keyboard" aria-pressed="false">⌨</button><button data-action="close" aria-label="Close station">← Desk</button></div>
+      <div class="terminal-box"><div class="terminal-top"><button data-go="menu">☰ Stations</button><strong id="station-name"></strong><button data-action="keys" title="Frame the monitor and keyboard together" aria-label="3D keyboard" aria-pressed="false">⌨</button><button data-action="close" aria-label="Close station">← Desk</button></div>
       <div class="readout"></div></div>
     </div>`;
   const panel=$('#terminal'), content=$('.readout'), canvas=$('#port');
@@ -100,40 +100,30 @@ export function mountDesk(projects) {
     gain.gain.value=.045; gain.gain.exponentialRampToValueAtTime(.0001,now+.16);
     o.connect(gain).connect(audio.destination); o.start(); o.stop(now+.17);
   }
-  let raised=false,field,shift=false;
+  let workstation=false,field,shift=false;
   const keyButton=panel.querySelector('[data-action=keys]');
   function toggleKeys(on){
-    raised=on;
+    workstation=on;
     shift=false;
-    scene?.keyboardView(on);
+    scene?.focus(on?'typing':active,panel);
     keyButton.setAttribute('aria-pressed',String(on));
     panel.classList.toggle('with-keys',on);
-    for(const input of content.querySelectorAll('input:not([type=hidden]),textarea')){
-      if(on){input.dataset.oldMode=input.inputMode;input.inputMode='none';}
-      else if('oldMode' in input){input.inputMode=input.dataset.oldMode;delete input.dataset.oldMode;}
-    }
-    if(on){
-      if(field?.isConnected)field.focus({preventScroll:true});
-      field?.scrollIntoView({block:'nearest'});
-      const log=content.querySelector('.dialogue');
-      if(log)log.scrollTop=log.scrollHeight;
+    if(field?.isConnected){
+      if(!matchMedia('(pointer: coarse)').matches)field.focus({preventScroll:true});
+      field.scrollIntoView({block:'nearest'});
     }
   }
   panel.addEventListener('focusin',e=>{
     if(!e.target.matches('input[type=search],input[type=text],input[type=email],textarea,.radio input,.practice input'))return;
     field=e.target;
-    if(raised)field.inputMode='none';
   });
   function typeKey(key){
     if(key==='lights'){open('lights');return;}
     scene?.press(key);
-    if(active==='games'){
-      const action=mapKey(key);
-      if(action){pad(action);setTimeout(()=>pad(action,true),110);}
-      return;
-    }
+
     if(key==='Shift'){shift=!shift;return;}
     if(!field?.isConnected||field.readOnly)return;
+    if(!matchMedia('(pointer: coarse)').matches)field.focus({preventScroll:true});
     if(key==='Enter'&&field.tagName!=='TEXTAREA'){
       if(field.closest('.radio'))field.form.requestSubmit();
       else if(field.type==='search')content.querySelector('.vault-card:not([hidden]) button')?.click();
@@ -162,7 +152,8 @@ export function mountDesk(projects) {
   }
   function hardware(e){
     if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey)return;
-    if(raised&&active!=='games'&&field?.isConnected&&e.target===keyButton&&
+    if(e.type==='keydown'&&workstation&&field?.isConnected&&
+       (e.target===keyButton||e.target===document.body||e.target===panel.querySelector('[data-action=close]')||e.target.matches?.('[data-action=speed]'))&&
        (e.key.length===1||['Backspace','Enter'].includes(e.key))){
       e.preventDefault();typeKey(e.key);return;
     }
@@ -177,15 +168,15 @@ export function mountDesk(projects) {
   document.addEventListener('keydown',hardware,true);
   document.addEventListener('keyup',hardware,true);
   function startPractice(){
-    if(active!=='settings')return;
+    if(active!=='typing')return;
     cleanup?.();
     const phrase='pilot the ship through the quiet stars and guide the crew safely home past saturn and the moon ';
-    content.innerHTML=`<div class="practice"><small>FLIGHT TYPING · 30 SECONDS</small><output></output>
+    content.innerHTML=`<div class="practice"><output></output>
       <p></p><input type="text" aria-label="Typing challenge" placeholder="Start typing to launch" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-      <button data-action="speed">Restart</button> <button data-go="settings">Ship controls</button></div>`;
+      <button data-action="speed">Restart</button> <button data-go="projects">Projects</button></div>`;
     const out=content.querySelector('output'),line=content.querySelector('p');
     const input=field=content.querySelector('input');
-    keyButton.hidden=!scene;
+    keyButton.hidden=true;
     let started=0,tick,best=0;
     try{best=Number(localStorage.getItem('vlad.typing.best'))||0;}catch{}
     function score(){
@@ -201,7 +192,7 @@ export function mountDesk(projects) {
         try{localStorage.setItem('vlad.typing.best',best);}catch{}
       }
       out.textContent=Math.ceil(30-elapsed)+'s   ·   '+wpm+' WPM   ·   '+accuracy+'%   ·   Best '+best;
-      line.textContent=input.readOnly?'Flight complete. Restart for another run.':target.slice(value.length,value.length+68);
+      line.textContent=input.readOnly?'Flight complete. Restart for another run.':target.slice(value.length,value.length+68).replace(/^ /,'␣');
       input.classList.toggle('miss',correct<value.length);
     }
     input.onpaste=e=>e.preventDefault();
@@ -211,11 +202,12 @@ export function mountDesk(projects) {
     };
     cleanup=()=>clearInterval(tick);
     score();
-    if(raised){input.inputMode='none';input.focus({preventScroll:true});}
-    else if(!matchMedia('(pointer: coarse)').matches)input.focus({preventScroll:true});
+    if(!matchMedia('(pointer: coarse)').matches)input.focus({preventScroll:true});
   }
   function clear(){
-    if(raised)toggleKeys(false);
+    workstation=false;shift=false;
+    keyButton.setAttribute('aria-pressed','false');
+    panel.classList.remove('with-keys');
     field=null;
     clearTimeout(timer);
     cleanup?.(); cleanup=null;
@@ -259,7 +251,7 @@ export function mountDesk(projects) {
   }
   function settings(){
     const select=(key,title,options)=>'<label>'+title+'<select name="'+key+'">'+options.map(v=>'<option '+(v===prefs[key]?'selected':'')+'>'+v+'</option>').join('')+'</select></label>';
-    return `<button class="speed-start" data-action="speed">⌨ &nbsp; Flight typing · 30 seconds</button><div class="switches">${select('graphics','Graphics',['High','Balanced','Lite'])}
+    return `<button class="speed-start" data-action="speed">⌨ &nbsp; Flight Typing · 30 seconds</button><div class="switches">${select('graphics','Graphics',['High','Balanced','Lite'])}
       ${select('lighting','Cabin lights',['Daylight','Amber','Night'])}
       <label>Camera zoom<input type="range" name="zoom" min=".8" max="1.65" step=".05" value="${prefs.zoom}"></label>
       <label>Reduce motion<input type="checkbox" name="reduce" ${prefs.motion?'':'checked'}></label>
@@ -354,8 +346,8 @@ export function mountDesk(projects) {
         scene?.react(key);
         return mango?'Why did the developer leave Earth? Too many dependencies in the atmosphere.':'I told the keyboard a joke. It lost Control.';
       }
-      if(/typing (test|challenge)|practice typing/.test(q)){
-        open('settings');startPractice();return 'Keyboard ready. The clock starts with your first character.';
+      if(/typing (test|challenge)|practice typing|flight typing/.test(q)){
+        open('typing');return 'Keyboard ready. The clock starts with your first character.';
       }
       const route=routes.findIndex(r=>q.includes(r.toLowerCase().split(' orbit')[0]));
       if(route>=0&&/\b(jump|travel|go|take|fly|set|warp|visit|switch)\b/.test(q)){
@@ -432,10 +424,12 @@ export function mountDesk(projects) {
       prefs.route=(prefs.route+1)%routes.length;
       $('.route span').textContent=routes[prefs.route];scene.travel();say(routes[prefs.route],1600);return;
     }
-    if(!stations[key] && key!=='menu') return;
+    if(!stations[key] && key!=='typing' && key!=='menu') return;
     if(panel.hidden)lastFocus=document.activeElement;
     const opponent=active==='pixel'?'pixel':'mango';
     clear(); active=key;
+    workstation=key==='typing';
+    panel.classList.toggle('with-keys',workstation);
     const onScreen=scene?.focus(key,panel);
     panel.classList.toggle('on-screen',!!onScreen);
     panel.dataset.device=key;
@@ -463,8 +457,8 @@ export function mountDesk(projects) {
       root.classList.add('engaged');
       panel.hidden=false;
       for(const el of root.children) el.inert=el!==panel&&!(el===canvas&&onScreen);
-      keyButton.hidden=!onScreen||!['projects','contact','pixel','mango','games'].includes(key);
-      $('#station-name').textContent=stations[key]||'All stations';
+      keyButton.hidden=!onScreen||!['projects','contact','pixel','mango'].includes(key);
+      $('#station-name').textContent=key==='typing'?'Flight Typing':stations[key]||'All stations';
       content.scrollTop=0;
       panel.querySelector('[data-action=close]').focus({preventScroll:true});
       if(key==='menu'){
@@ -473,7 +467,8 @@ export function mountDesk(projects) {
         content.innerHTML=`<div class="bio"><img src="./profile.jpg" alt="Vlad Neri"><div><h2>Mikael Vladimir M. Neri</h2><p>${$('.about-editorial-quote').textContent.trim()}</p><a href="./Neri_Vladimir_Resume.pdf" download>Download résumé ↓</a> <a href="./about.html">Full bio ↗</a></div></div>`;
         const metrics=$('.legacy-hero .metrics-strip').cloneNode(true);
         metrics.classList.add('is-revealed'); biography(content);content.append(metrics);
-      }else if(key==='settings') content.innerHTML=settings();
+      }else if(key==='typing')startPractice();
+      else if(key==='settings')content.innerHTML=settings();
       else if(key==='navigation'){
         content.innerHTML='<div class="station-list">'+routes.map((name,i)=>'<button data-route="'+i+'" aria-pressed="'+(i===prefs.route)+'">'+name+'</button>').join('')+buttons(['settings'])+'</div>';
         if(scene){
@@ -491,7 +486,7 @@ export function mountDesk(projects) {
       }else if(key==='games'){
         content.textContent='Opening arcade…';
         const loading=content.firstChild;
-        import('./arcade.js?v=pilot').then(({arcade})=>{
+        import('./arcade.js?v=flight').then(({arcade})=>{
           if(active!==key||!content.contains(loading))return;
           const release=cleanup,stop=arcade(content,scene,opponent,gameNames);
           cleanup=()=>{stop();release?.();};
@@ -565,10 +560,10 @@ export function mountDesk(projects) {
     if(route!==undefined)travel(Number(route));
     if(action==='keys'){
       if(!field?.isConnected)field=content.querySelector('input[type=search],.radio input,#contact-name,.practice input');
-      toggleKeys(!raised);
-      if(!raised)field?.focus();
+      toggleKeys(!workstation);
+      if(!workstation&&!matchMedia('(pointer: coarse)').matches)field?.focus();
     }
-    if(action==='speed')startPractice();
+    if(action==='speed'){if(active==='typing')startPractice();else open('typing');}
     if(action==='close')close();
     if(action==='sound')sound();
     if(action==='reset'){
@@ -583,7 +578,7 @@ export function mountDesk(projects) {
     if(b.matches('.play-original'))window.openGame2048();
   });
   document.addEventListener('keydown',e=>{
-    if(e.key==='Escape'&&raised){toggleKeys(false);return;}
+    if(e.key==='Escape'&&workstation&&active!=='typing'){toggleKeys(false);return;}
     if(!active||$('.modal-overlay:not([hidden]),.game-modal-overlay:not([hidden])'))return;
     if(e.key==='Escape')close();
     if(e.key==='Tab'&&!panel.hidden){
@@ -604,19 +599,17 @@ export function mountDesk(projects) {
     root.classList.add('lite-fallback');
   }
   const watchdog=setTimeout(()=>offline('3D startup timed out'),10000);
-  import('./bridge.js?v=pilot').then(({bridge})=>{
+  import('./bridge.js?v=flight').then(({bridge})=>{
     if(fallback)return;
     scene=bridge(canvas,prefs,(key,value)=>{
       if(key==='pad'||key==='release')return pad(value,key==='release');
       if(key==='key')return typeKey(value);
       chirp();
-      if(key==='typing'){
-        open('settings');startPractice();toggleKeys(true);
-      }else open(key);
+      open(key);
     },(key,x,y)=>{
       const tag=$('.target-tag');
       if(active)return;
-      tag.textContent=key==='mango'?'VLD-01 · Chat or drag':stations[key]||({lights:'Cycle cabin lighting',jump:'Jump to next orbit'})[key]||'';
+      tag.textContent=key==='typing'?'Flight Typing':key==='mango'?'VLD-01 · Chat or drag':stations[key]||({lights:'Cycle cabin lighting',jump:'Jump to next orbit'})[key]||'';
       tag.style.left=Math.max(8,Math.min(innerWidth-202,x+16))+'px';tag.style.top=Math.max(8,y-45)+'px';
     },offline,projects,gameNames,routes);
     clearTimeout(watchdog);

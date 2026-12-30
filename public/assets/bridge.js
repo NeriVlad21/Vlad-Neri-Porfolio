@@ -331,7 +331,10 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
   function animateKeys(now){
     for(const [key,end] of pressed){
       const held=now<end;
-      if(key===' ')space.position.y=held?.09:.127;
+      if(key===' '){
+        space.position.y=held?.09:.127;
+        space.material=held?ice:materials.get(trim);
+      }
       else{
         const i=labels.indexOf(key);
         if(i>=0){
@@ -349,17 +352,23 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
   keyMap.material.transparent=true;keyMap.rotation.x=-Math.PI/2;
   const space=box(deck,0,.127,.478,1.433,.12,.20,trim);
   const escapeKey=box(deck,-1.47,.13,-.478,.19,.12,.21,orange);escapeKey.userData.control='lights';
-  const keyboard=put(deck,new T.Group(),0,0,0);
-  keyboard.add(...deck.children.filter(o=>o!==keyboard));
-  scene.add(camera);
-  let raised=false,actionTime=0;
-  function keyboardView(on){
-    raised=on;
-    (on?camera:deck).add(keyboard);
-    keyboard.rotation.x=on?Math.PI/2:0;
-    keyboard.position.set(0,0,0);
-    keyboard.scale.setScalar(1);
-    if(screenView)sizeView();
+  // All key meshes stay in desk coordinates. Only the camera changes for typing.
+  let workstation=false,actionTime=0;
+  const workEye=new V(),workTarget=new V();
+  let workFov=0;
+  function frameWorkstation(){
+    const aspect=camera.aspect;
+    workEye.set(0,aspect<1?4.8:3.8,aspect<1?14.5:10.5);
+    const top=Math.atan2(workEye.y-main.position.y-1.26,workEye.z-main.position.z-.111);
+    const bottom=Math.atan2(workEye.y-deck.position.y,workEye.z-deck.position.z-.71);
+    const pitch=(top+bottom)/2;
+    workTarget.set(0,workEye.y-Math.tan(pitch)*workEye.z,0);
+    const reach=(z,y)=>(workEye.z-z)*Math.cos(pitch)+(workEye.y-y)*Math.sin(pitch);
+    const halfWidth=Math.max(2.31/reach(main.position.z+.111,main.position.y+1.26),
+      1.8/reach(deck.position.z+.71,deck.position.y+.18));
+    const tangent=Math.max(Math.tan((bottom-top)*.58),halfWidth/aspect);
+    workFov=2*T.MathUtils.radToDeg(Math.atan(tangent));
+    return canvas.clientHeight/(2*tangent*reach(main.position.z+.111,main.position.y));
   }
   const nav=device('navigation',0,.37,.97);
   shadow(0,.97,3.6,1.9);
@@ -614,7 +623,7 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     screens.set(owner,{screen,w,h,frame,side});
   }
   readout(vault,1.6,1,0,.89,-.12,-.34);
-  readout(deck,2.72,1.32,0,.92,-.63,-.45);
+
   readout(nav,2.15,1.15,0,.89,0,.25);
   for(const unit of [mango,drone,hologram])readout(unit,1.6,1.68,0,0,0,0,true);
   const pilots=[mango,drone];
@@ -701,21 +710,13 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     // into the central visible area instead of scaling all the text down.
     const portrait=!screenView.side&&focus!==devices.contact&&aspect<w/h*.76;
     const narrowPhone=focus===devices.contact&&canvas.clientWidth<460;
-    const fit=screenView.side?canvas.clientHeight*(aspect<1.08?.455:.706)/h:
+    const fit=workstation?frameWorkstation():screenView.side?canvas.clientHeight*(aspect<1.08?.455:.706)/h:
       narrowPhone?Math.min(canvas.clientHeight*.84/h,canvas.clientWidth*.91/w):portrait?canvas.clientHeight*.81/h:Math.min(canvas.clientWidth*(focus===devices.games?.525:.88)/w,canvas.clientHeight*.8/h);
-    screenView.width=portrait?canvas.clientWidth:Math.round(w*fit);
+    screenView.width=portrait&&!workstation?canvas.clientWidth:Math.round(w*fit);
     screenView.height=Math.round(h*fit);
     screenView.units=1/fit;
     screenElement.style.width=screenView.width+'px';
-    const keyboardSize=Math.min(.30,aspect*.385);
-    const reserve=raised?canvas.clientHeight*(keyboardSize+.035):0;
-    const bottom=screenView.side?(aspect<1.08?.022:.147):(1-screenView.height/canvas.clientHeight)/2;
-    screenElement.style.height=Math.round(screenView.height-Math.max(0,reserve-bottom*canvas.clientHeight))+'px';
-    if(raised){
-      const k=keyboardSize*.57735/1.38;
-      keyboard.scale.setScalar(k);
-      keyboard.position.set(0,(-.49+keyboardSize*.5)*.57735,-.5-.185*k);
-    }
+    screenElement.style.height=screenView.height+'px';
   }
   function projectScreen(){
     const {screen,width,height,units}=screenView;
@@ -842,7 +843,7 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
       canvas.setPointerCapture(e.pointerId);
       pointer.set(e.clientX/canvas.clientWidth*2-1,1-2*e.clientY/canvas.clientHeight);
       ray.setFromCamera(pointer,camera);
-      const key=raised&&keyAt();
+      const key=workstation&&keyAt();
       if(key){select('key',key);return;}
       if(focus!==devices.games)return;
       const part=ray.intersectObjects([...pads,...sticks],false)[0]?.object;
@@ -855,10 +856,7 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     if(fingers.size===2)span=pinchDistance();
     canvas.setPointerCapture(e.pointerId);
     const selected=pick(e);
-    if(selected==='settings'){
-      const key=keyAt();
-      if(key)control=key==='lights'?'lights':'typing';
-    }
+    if(selected==='settings')control=keyAt()==='lights'?'lights':'typing';
     drag={x:e.clientX,y:e.clientY,pan:pan.clone(),moved:false,selected,control,
       origin:selected==='mango'?mango.position.clone():null};
   };
@@ -891,7 +889,7 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     requestAnimationFrame(()=>{
       pending=false;
       if(focus)return;
-      hovered=pick(e);hover(control||hovered,e.clientX,e.clientY);
+      hovered=pick(e);hover(control||(hovered==='settings'?'typing':hovered),e.clientX,e.clientY);
       canvas.style.cursor=hovered?'pointer':'grab';
     });
   };
@@ -1003,6 +1001,11 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
       }
       const distance=canvas.clientHeight*units/(2*Math.tan(Math.PI/6));
       screen.getWorldDirection(goal).multiplyScalar(distance).add(aim);
+      if(workstation){
+        goal.copy(workEye);
+        aim.copy(workTarget);
+        up.set(0,1,0);
+      }
     }else{
       aim.set(pan.x,1.53+pan.y,0);
       goal.copy(start);
@@ -1021,7 +1024,7 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
       const ease=progress*progress*(3-2*progress);
       camera.position.lerpVectors(fromPosition,goal,ease);
       look.lerpVectors(fromAim,aim,ease);
-      camera.fov=T.MathUtils.lerp(fromFov,60,ease);
+      camera.fov=T.MathUtils.lerp(fromFov,workstation?workFov:60,ease);
       camera.up.lerpVectors(fromUp,up,ease).normalize();
       const blend=T.MathUtils.smoothstep(progress,.63,.94);
       screenElement.style.opacity=String(blend);
@@ -1044,16 +1047,17 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
   document.addEventListener('visibilitychange',resume);
   animate(performance.now());
   return {
-    configure,preview,keyboardView,press,padPress,
+    configure,preview,press,padPress,
     focus(id,element){
-      release();if(raised)keyboardView(false);
+      release();
+      workstation=id==='typing';
       if(screenView){
         if(screenView.frame)screenView.frame.visible=false;
         else screenView.screen.material.opacity=.96;
       }
       hovered='';
       screenElement?.removeAttribute('style');
-      focus=devices[id];focusTime=performance.now();if(id==='mango')wave=time+3;
+      focus=workstation||id==='settings'?main:devices[id];focusTime=performance.now();if(id==='mango')wave=time+3;
       screenView=screens.get(focus);
       applyDetail();
       screenElement=screenView?element:null;

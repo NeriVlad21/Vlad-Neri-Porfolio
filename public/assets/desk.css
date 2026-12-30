@@ -416,3 +416,20 @@ body.in-flight {overflow:hidden!important;background:#020710;color:#eaf8ff}
 @container(max-width:755px){
  #bridge .on-screen[data-device=games] .terminal-top strong::before{content:none}
 }
+
+/* Compact output when the camera includes the desk below the main display. */
+#bridge .with-keys .practice p{max-height:2.8em;overflow:hidden}
+@container(max-height:260px){
+ #bridge .on-screen.with-keys .terminal-top{padding-block:1px}
+ #bridge .on-screen.with-keys .terminal-top button{min-height:30px;padding-block:2px}
+ #bridge .on-screen.with-keys .readout{padding:4px 10px}
+ #bridge .with-keys .practice output{margin:2px 0;font-size:12px}
+ #bridge .with-keys .practice p{font-size:14px;line-height:1.25;max-height:2.5em;margin:4px 0}
+ #bridge .with-keys .practice input{font-size:16px;padding:5px;margin-bottom:5px}
+ #bridge .with-keys .practice button{padding:4px 10px;min-height:29px}
+ #bridge .with-keys .radio{padding:0;margin:2px 0}
+ #bridge .with-keys .dialogue{margin:3px 0}
+}
+@container(max-height:185px){
+ #bridge .with-keys .practice p{max-height:1.25em}
+}
