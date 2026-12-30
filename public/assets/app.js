@@ -32,7 +32,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const finePointer = !desk && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
   if (desk) {
-    import('./desk.js?v=cabin').then(m => m.mountDesk(PROJECTS)).catch(error => {
+    import('./desk.js?v=monitor').then(m => m.mountDesk(PROJECTS)).catch(error => {
       console.error(error);
       location.replace('?classic');
     });
@@ -929,6 +929,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     detailPanel.hidden = false;
     syncActiveLogos();
+    if (desk) detailPanel.scrollIntoView({block:'nearest',behavior:'instant'});
   };
 
   if (marqueeViewport && marqueeDrag && marqueeTrack && Array.isArray(TECH_STACK_NODES)) {
@@ -1144,6 +1145,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     projectModal.hidden = false;
+    if (desk) projectModal.scrollTop = 0;
     closeProjectModalBtn?.focus();
   };
 

@@ -109,7 +109,8 @@ export function mountDesk(projects) {
     if(!stations[key] && key!=='menu') return;
     if(panel.hidden)lastFocus=document.activeElement;
     clear(); active=key;
-    scene?.focus(key);
+    const onScreen=scene?.focus(key,panel);
+    panel.classList.toggle('on-screen',!!onScreen);
     $('.target-tag').textContent='';
     say('');
     root.classList.toggle('still',!prefs.motion);
@@ -155,6 +156,11 @@ export function mountDesk(projects) {
         if(key==='contact')content.innerHTML='<div class="socials"><a href="https://github.com/NeriVlad21" target="_blank" rel="noopener">GitHub ↗</a> · <a href="https://www.linkedin.com/in/nerivlad21/" target="_blank" rel="noopener">LinkedIn ↗</a></div>';
         if(key==='projects'){
           content.innerHTML='<input type="search" aria-label="Search projects" placeholder="Search projects or technologies…"><p role="status"></p>';
+          const details=$('#project-modal');
+          if(onScreen){
+            panel.querySelector('.terminal-box').append(details);
+            $('#close-project-modal').textContent='← All projects';
+          }
           $('#filter-tab-all').click();
           function search(){
             const query=content.querySelector('input').value.toLowerCase().trim();
@@ -168,14 +174,22 @@ export function mountDesk(projects) {
           }
           content.querySelector('input').oninput=search;
           const observer=new MutationObserver(search);
-          observer.observe($('#vault-grid'),{childList:true}); cleanup=()=>observer.disconnect();
+          observer.observe($('#vault-grid'),{childList:true});
+          cleanup=()=>{
+            observer.disconnect();
+            if(onScreen){
+              details.hidden=true;
+              document.body.append(details);
+              $('#close-project-modal').textContent='×';
+            }
+          };
         }
         content.append(section);
         section.classList.add('is-revealed');
         window.dispatchEvent(new Event('resize'));
       }
     };
-    if(instant||!panel.hidden||!scene||!prefs.motion||key==='menu')display();
+    if(onScreen||instant||!panel.hidden||!scene||!prefs.motion||key==='menu')display();
     else{
       say(stations[key],620);
       timer=setTimeout(display,535);
@@ -190,7 +204,7 @@ export function mountDesk(projects) {
   });
   root.addEventListener('click',e=>{
     const b=e.target.closest('button');
-    if(e.target===panel)return close();
+    if(e.target===panel&&!panel.classList.contains('on-screen'))return close();
     if(!b)return;
     const {go,action,route}=b.dataset;
     if(go||action||route)chirp();
@@ -230,12 +244,13 @@ export function mountDesk(projects) {
   function offline(error){
     if(fallback)return;
     fallback=true; console.warn('Using lightweight station directory',error);
-    scene?.stop();canvas.hidden=true;
+    if(active)close();
+    scene?.stop();scene=null;canvas.hidden=true;
     root.insertAdjacentHTML('afterbegin','<div class="offline"><small>LIGHTWEIGHT MODE</small><h1>Vlad Neri</h1><p>Computer Science · Full-stack development · AI & data</p><div class="station-list">'+buttons(Object.keys(stations).filter(k=>!['navigation','settings'].includes(k)))+'<a href="?classic">Classic portfolio ↗</a></div></div>');
     root.classList.add('lite-fallback');
   }
   const watchdog=setTimeout(()=>offline('3D startup timed out'),10000);
-  import('./bridge.js?v=cabin').then(({bridge})=>{
+  import('./bridge.js?v=monitor').then(({bridge})=>{
     if(fallback)return;
     scene=bridge(canvas,prefs,key=>{chirp();open(key);},(key,x,y)=>{
       const tag=$('.target-tag');

@@ -134,3 +134,71 @@ body.in-flight {overflow:hidden!important;background:#020710;color:#eaf8ff}
  #bridge .bay-selector button{font-size:11px;padding-inline:6px}
  #bridge .telemetry button{padding-inline:7px}
 }
+
+/* The screen's transform and dimensions come from the Three.js camera. */
+#bridge #terminal.on-screen {
+  position:absolute; inset:0 auto auto 0; transform-origin:0 0;
+  display:block; padding:0; overflow:hidden; background:#0a1522;
+  backdrop-filter:none; container-type:inline-size; isolation:isolate;
+}
+#bridge #terminal.on-screen .terminal-box {
+  position:relative; width:100%; height:100%; max-height:none;
+  background:linear-gradient(132deg,#132636,#08131f 63%);
+  border:0; box-shadow:none; border-radius:0; animation:none;
+}
+#bridge .on-screen .terminal-top {
+  background:#0a1622; border-bottom:1px solid #456075;
+  padding:5px 1.5%; flex:none;
+}
+#bridge .on-screen .terminal-top strong:before {
+  content:'VLAD.OS   /   '; white-space:pre; font:12px monospace; color:#95bbcd;
+}
+#bridge .on-screen .readout {padding:clamp(12px,2.2cqw,34px);flex:1;scrollbar-color:#537187 #0c1824}
+#bridge .on-screen .readout>input[type=search]{padding:12px 15px;background:#081521}
+#bridge .on-screen .readout>p:empty,
+#bridge .on-screen .section-header-split>div:first-child {display:none}
+#bridge .on-screen .section-header-split {margin:0 0 18px;display:block}
+#bridge .on-screen .filter-tabs {display:flex;gap:6px;flex-wrap:wrap;width:fit-content;background:none;padding:0;border:none}
+#bridge .on-screen .filter-tab {border-radius:8px;padding:9px 16px}
+#bridge .on-screen .vault-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+#bridge .on-screen .vault-card {
+  display:flex; flex-direction:column; grid-column:auto; min-width:0;
+  background:#0d1d2b; border:1px solid #a9d6eb30; border-radius:12px;
+  transform:none!important; box-shadow:none;
+}
+#bridge .on-screen .vault-card[hidden]{display:none}
+#bridge .on-screen .vault-preview-box{width:100%;height:auto;aspect-ratio:16/9;min-height:0}
+#bridge .on-screen .vault-card-body{padding:10px 4px 3px;gap:10px;flex:1}
+#bridge .on-screen :is(.vault-card-body h3,.modal-title){font:600 clamp(18px,1.75cqw,26px)/1.26 'Plus Jakarta Sans',Arial,sans-serif;letter-spacing:-.035em}
+#bridge .on-screen .vault-card-body p{font-size:14px;line-height:1.55}
+#bridge .on-screen .vault-card-body .vault-card-meta{font:12px/1.5 monospace;color:#ebc792}
+#bridge .on-screen .vault-card-actions{margin-top:auto;flex-wrap:wrap}
+#bridge .on-screen #project-modal {
+  position:absolute;inset:0;display:block;width:100%;height:100%;overflow:auto;
+  padding:0;background:#0a1622;backdrop-filter:none;overscroll-behavior:contain;
+}
+#bridge .on-screen #project-modal[hidden]{display:none}
+#bridge .on-screen #project-modal .modal-card {
+  width:100%;max-width:none;max-height:none;box-shadow:none;
+  border:0;border-radius:0;overflow:visible;background:none;animation:none;padding:3cqw;
+}
+#bridge .on-screen #close-project-modal{
+  position:sticky;top:8px;z-index:3;float:none;display:block;border-radius:8px;background:#152f44;
+  width:auto;height:auto;padding:12px 16px;font:600 14px Arial;margin-bottom:16px;
+}
+#bridge .on-screen .modal-preview-frame {max-width:690px;margin-inline:auto}
+#bridge .on-screen .stack-header-note{margin-bottom:10px}
+#bridge .on-screen .stack-marquee-set{gap:12px}
+#bridge .on-screen .stack-logo-btn{border:1px solid #ffffff20;background:#ffffff06;border-radius:9px;padding:12px}
+#bridge .on-screen .stack-logo-btn[aria-pressed=true]{background:#23445a}
+@container (max-width: 880px){
+ #bridge .on-screen .vault-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #bridge .on-screen .case-study-grid{grid-template-columns:1fr}
+}
+@container (max-width: 555px){
+ #bridge .on-screen .vault-grid{grid-template-columns:1fr}
+ #bridge .on-screen .terminal-top strong:before{content:none}
+ #bridge .on-screen .filter-tabs{display:grid;width:100%;grid-template-columns:1fr 1fr}
+ #bridge .on-screen .filter-tab{padding:9px 4px}
+ #bridge .on-screen .stack-header-split{display:block}
+}
