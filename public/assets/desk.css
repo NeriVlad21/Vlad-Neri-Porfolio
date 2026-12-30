@@ -332,3 +332,87 @@ body.in-flight {overflow:hidden!important;background:#020710;color:#eaf8ff}
  #bridge .on-screen .arcade .board button{font-size:20px}
  #bridge .on-screen #game-modal .game-grid-wrap{width:min(100%,51cqh)}
 }
+
+/* Reset the staggered classic mosaic only inside the vault. */
+#bridge #education .cred-mosaic-item{
+ grid-column:auto;grid-row:auto;align-self:stretch;justify-self:stretch;
+ min-width:0;max-height:none;height:auto;margin:0;box-shadow:none;z-index:auto
+}
+#bridge #education :is(.cred-mosaic-frame,.cred-ccp-media){
+ display:grid;place-items:center;overflow:hidden;width:100%;height:auto;aspect-ratio:1.414;
+ padding:5px;background:#e7eef5;min-height:0
+}
+#bridge #education :is(.cred-mosaic-frame,.cred-ccp-media) img{
+ display:block;width:100%;height:100%;min-height:0;min-width:0;object-fit:contain;transform:none
+}
+#bridge #education .cred-mosaic-caption{padding:10px 12px;white-space:normal}
+#bridge #education .cred-mosaic-stage{align-items:stretch;overflow:visible;padding:0}
+#bridge #education .cred-ccp-media{max-width:380px;margin:auto}
+#bridge #cert-modal .cert-modal-frame{width:100%;height:auto;aspect-ratio:auto;overflow:visible}
+#bridge #cert-modal #cert-modal-img{position:static;display:block;max-width:100%;width:auto;height:auto;margin:auto;max-height:66cqh;object-fit:contain;cursor:zoom-in}
+#bridge #cert-modal #cert-modal-img.expanded{max-height:none;max-width:none;width:150%;cursor:zoom-out}
+#bridge #cert-modal .cert-modal-frame:has(.expanded){overflow:auto}
+#bridge .chapters{list-style:none;counter-reset:chapter;margin:22px 0 0;padding:0}
+#bridge .chapters li{counter-increment:chapter;display:grid;grid-template-columns:24% 1fr;gap:16px;padding:20px 0;border-top:1px solid #9ad7ff40}
+#bridge .chapters img{width:100%;border-radius:8px;aspect-ratio:1;object-fit:cover}
+#bridge .chapters li:nth-child(4) img{object-fit:contain}
+#bridge .chapters h3{font-size:20px;line-height:1.3;margin:0 0 6px;color:white}
+#bridge .chapters h3:before{content:counter(chapter,decimal-leading-zero);font:12px monospace;color:#8ae4fb;margin-right:10px}
+#bridge .chapters p{font-size:14px;line-height:1.65}
+#bridge .on-screen .bio{line-height:1.6}
+#bridge .on-screen .bio h2{font-size:clamp(21px,5cqw,32px);line-height:1.22;margin-bottom:12px}
+#bridge .on-screen .bio a{font-size:13px}
+
+#bridge .pad-bar{display:none}
+#bridge .arcade button.selected{outline:2px solid #fac779;outline-offset:-3px}
+#bridge [data-action=keys]{font-size:22px;line-height:1;min-width:38px;padding:4px}
+#bridge [data-action=keys][aria-pressed=true]{color:#90f7ff;background:#133d50}
+#bridge .speed-start,#bridge .practice button{
+ border:1px solid #6893a9;border-radius:9px;background:#153447;padding:10px 16px;
+ min-height:41px;font:600 14px Arial;color:#d6f4ff;cursor:pointer
+}
+#bridge .speed-start{display:block;margin:0 auto 20px}
+#bridge .practice{max-width:670px;margin:auto}
+#bridge .practice output{display:block;color:#ffcf93;margin:8px 0;font:600 clamp(13px,2.1cqw,19px) monospace}
+#bridge .practice p{font:clamp(15px,2.4cqw,24px)/1.4 monospace;white-space:pre-wrap;color:#dcefff;margin:8px 0}
+#bridge .practice p:first-letter{background:#a7ebff;color:#122a3c}
+#bridge .practice input{font:18px monospace;width:100%;background:#09101a;border:1px solid #74b9da;color:white;padding:10px;margin-bottom:10px;border-radius:7px}
+#bridge .practice input.miss{border-color:#ff9875;color:#ffb398}
+#bridge .on-screen[data-device=games] .terminal-top strong::before{content:'D-pad · A Select · B Back · ↻ Restart   /   '}
+#bridge .on-screen.with-keys .readout{padding-block:8px}
+#bridge .on-screen.with-keys .dialogue{height:clamp(72px,29cqh,150px)}
+#bridge .on-screen.with-keys .radio{margin-block:4px}
+@media(max-aspect-ratio: 61/50),(max-width:850px){
+ #bridge .on-screen[data-device=games] .pad-bar{
+   display:flex;gap:4px;position:absolute;bottom:0;left:0;right:0;padding:5px;
+   justify-content:center;background:#091523;touch-action:none;z-index:7
+ }
+ #bridge .on-screen .pad-bar button{flex:1;max-width:62px;height:43px;border-radius:9px;background:#263d4d;color:white;border:1px solid #6c889a;font-size:18px}
+ #bridge .pad-bar button:nth-child(6){background:#23796c}
+ #bridge .pad-bar button:active{transform:translateY(2px)}
+ #bridge #terminal.on-screen[data-device=games] .terminal-box{height:calc(100% - 53px)}
+ #bridge .on-screen[data-device=games] .terminal-top strong::before{content:none}
+ #bridge .on-screen .arcade :is(canvas,.board){width:min(100%,max(168px,100cqh - 290px))}
+}
+@container(max-width:450px){
+ #bridge .on-screen:has([data-action=keys]:not([hidden])) .terminal-top strong{display:none}
+ #bridge .on-screen .terminal-top button{padding-inline:6px}
+ #bridge .on-screen .practice button{font-size:12px;padding:6px 10px}
+}
+
+#bridge #education .cred-mosaic-frame{position:relative;display:block}
+#bridge #education .cred-mosaic-frame img{position:absolute;inset:0;padding:4px}
+#bridge .on-screen .arcade .board button{min-width:0;min-height:0;line-height:1}
+@container (min-width:550px) and (max-height:560px){
+ #bridge .on-screen .arcade:has(.board,.play){display:grid;grid-template-columns:1fr min(52%,77cqh);gap:6px 18px;align-items:center}
+ #bridge .on-screen .arcade :is(.board,.play){grid-area:1/2/7/3;width:100%;margin:0;align-self:center}
+ #bridge .on-screen .arcade .play canvas{width:100%;margin:0}
+ #bridge .on-screen .arcade output{margin:0}
+ #bridge .on-screen .arcade .board button{font-size:clamp(15px,5cqh,26px)}
+ #bridge .on-screen .arcade h2{font-size:20px}
+}
+
+#bridge .on-screen[data-device=games] .terminal-top strong::before{content:'A Select · B Back · ↻ Restart   /   '}
+@container(max-width:755px){
+ #bridge .on-screen[data-device=games] .terminal-top strong::before{content:none}
+}

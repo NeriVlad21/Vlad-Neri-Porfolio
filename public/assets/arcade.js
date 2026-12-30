@@ -1,6 +1,5 @@
-const names=['Tic-Tac-Toe','Connect Four','2048','Asteroid run','Memory','Reaction time'];
 
-export function arcade(host,scene,opponent='mango'){
+export function arcade(host,scene,opponent,names){
   const name=opponent==='pixel'?'PIXEL':'VLD-01';
   let cancel=()=>{},difficulty='Normal',wins=0,losses=0;
   const ui=document.createElement('div');
@@ -134,8 +133,9 @@ export function arcade(host,scene,opponent='mango'){
         const c=play.firstChild,g=c.getContext('2d'),rocks=[],keys=new Set();
         let x=180,last=performance.now(),time=0,next=0;
         c.onpointerdown=c.onpointermove=e=>x=Math.max(12,Math.min(348,(e.clientX-c.getBoundingClientRect().left)*360/c.clientWidth));
-        window.addEventListener('keydown',e=>keys.add(e.key),{signal});
-        window.addEventListener('keyup',e=>keys.delete(e.key),{signal});
+        window.addEventListener('helm-pad',e=>keys.add(e.detail),{signal});
+        window.addEventListener('helm-release',e=>keys.delete(e.detail),{signal});
+        window.addEventListener("blur",()=>keys.clear(),{signal});
         function tick(now){
           const dt=Math.min(.05,(now-last)/1000);time+=dt;last=now;
           if(time>=30)return finish('30 seconds! Pilot license granted.');
@@ -168,8 +168,37 @@ export function arcade(host,scene,opponent='mango'){
     const direction=Math.abs(x)>Math.abs(y)?(x>0?'right':'left'):(y>0?'down':'up');
     document.querySelector('[data-dir="'+direction+'"]').click();
   }
+  function control({detail:key}){
+    const game=document.querySelector('#game-modal');
+    if(!game.hidden){
+      if(key==='Back')game.querySelector('#close-game').click();
+      else if(key==='Restart')game.querySelector('#reset-game').click();
+      else if(key.startsWith('Arrow'))game.querySelector('[data-dir="'+key.slice(5).toLowerCase()+'"]').click();
+      return;
+    }
+    if(key==='Back'){menu();return;}
+    if(key==='Restart'){ui.querySelector('[data-new]')?.click();return;}
+    const cells=[...ui.querySelectorAll('.game-menu button,.board button,.play button')];
+    if(!cells.length)return;
+    let i=cells.findIndex(cell=>cell.classList.contains('selected'));
+    if(i<0)i=0;
+    if(key==='Confirm'){cells[i].click();return;}
+    const cols=getComputedStyle(cells[0].parentElement).gridTemplateColumns.split(' ').length;
+    const step=({ArrowLeft:-1,ArrowRight:1,ArrowUp:-cols,ArrowDown:cols})[key];
+    if(!step)return;
+    cells[i].classList.remove('selected');
+    i=(i+step+cells.length)%cells.length;
+    cells[i].classList.add('selected');
+    cells[i].scrollIntoView({block:'nearest'});
+  }
+  ui.addEventListener('click',e=>{
+    if(!e.target.matches('.board button'))return;
+    ui.querySelector('.selected')?.classList.remove('selected');
+    e.target.classList.add('selected');
+  });
+  window.addEventListener('helm-pad',control);
   grid.addEventListener('pointerdown',down);
   grid.addEventListener('pointerup',swipe);
   menu();
-  return ()=>{grid.removeEventListener('pointerdown',down);grid.removeEventListener('pointerup',swipe);cancel();window.removeEventListener('game2048',original);};
+  return ()=>{window.removeEventListener('helm-pad',control);grid.removeEventListener('pointerdown',down);grid.removeEventListener('pointerup',swipe);cancel();window.removeEventListener('game2048',original);};
 }

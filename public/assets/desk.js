@@ -1,3 +1,4 @@
+const gameNames=['Tic-Tac-Toe','Connect Four','2048','Asteroid run','Memory','Reaction time'];
 const stations = {
   projects:'Projects', 'tech-stack':'Tech stack', profile:'About Vlad', education:'Data vault',
   contact:'Contact', experience:'Media & experience', games:'Arcade', navigation:'Navigation',
@@ -43,10 +44,27 @@ export function mountDesk(projects) {
       <div class="telemetry"><button data-action="reset" title="Reset camera" aria-label="Reset camera">${icon('reset')}</button><time></time></div>
     </div>
     <div id="terminal" role="dialog" aria-modal="true" aria-labelledby="station-name" hidden>
-      <div class="terminal-box"><div class="terminal-top"><button data-go="menu">☰ Stations</button><strong id="station-name"></strong><button data-action="close" aria-label="Close station">← Desk</button></div>
+      <div class="terminal-box"><div class="terminal-top"><button data-go="menu">☰ Stations</button><strong id="station-name"></strong><button data-action="keys" title="Use the 3D keyboard" aria-label="3D keyboard" aria-pressed="false">⌨</button><button data-action="close" aria-label="Close station">← Desk</button></div>
       <div class="readout"></div></div>
     </div>`;
   const panel=$('#terminal'), content=$('.readout'), canvas=$('#port');
+  const padBar=document.createElement('div');
+  padBar.className='pad-bar';
+  for(const [key,label] of Object.entries({ArrowLeft:'←',ArrowUp:'↑',ArrowDown:'↓',ArrowRight:'→',Back:'B',Confirm:'A',Restart:'↻'})){
+    const button=document.createElement('button');
+    button.textContent=label;button.setAttribute('aria-label',key);
+    button.onpointerdown=e=>{
+      e.preventDefault();button.setPointerCapture(e.pointerId);pad(key);
+    };
+    button.onlostpointercapture=()=>pad(key,true);
+    button.onclick=e=>{if(!e.detail)pad(key);};
+    padBar.append(button);
+  }
+  panel.append(padBar);
+  const certImage=$('#cert-modal-img');
+  new MutationObserver(()=>certImage.classList.remove('expanded')).observe(certImage,{attributes:true,attributeFilter:['src']});
+  certImage.addEventListener('click',()=>certImage.classList.toggle('expanded'));
+
   const prefs={motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,graphics:'Balanced',lighting:'Daylight',zoom:1,route:0,sound:false};
   let scene, active, section, cleanup, timer, messageTimer, audio, lastFocus, fallback=false;
   function say(line, duration=5100){
@@ -82,7 +100,123 @@ export function mountDesk(projects) {
     gain.gain.value=.045; gain.gain.exponentialRampToValueAtTime(.0001,now+.16);
     o.connect(gain).connect(audio.destination); o.start(); o.stop(now+.17);
   }
+  let raised=false,field,shift=false;
+  const keyButton=panel.querySelector('[data-action=keys]');
+  function toggleKeys(on){
+    raised=on;
+    shift=false;
+    scene?.keyboardView(on);
+    keyButton.setAttribute('aria-pressed',String(on));
+    panel.classList.toggle('with-keys',on);
+    for(const input of content.querySelectorAll('input:not([type=hidden]),textarea')){
+      if(on){input.dataset.oldMode=input.inputMode;input.inputMode='none';}
+      else if('oldMode' in input){input.inputMode=input.dataset.oldMode;delete input.dataset.oldMode;}
+    }
+    if(on){
+      if(field?.isConnected)field.focus({preventScroll:true});
+      field?.scrollIntoView({block:'nearest'});
+      const log=content.querySelector('.dialogue');
+      if(log)log.scrollTop=log.scrollHeight;
+    }
+  }
+  panel.addEventListener('focusin',e=>{
+    if(!e.target.matches('input[type=search],input[type=text],input[type=email],textarea,.radio input,.practice input'))return;
+    field=e.target;
+    if(raised)field.inputMode='none';
+  });
+  function typeKey(key){
+    if(key==='lights'){open('lights');return;}
+    scene?.press(key);
+    if(active==='games'){
+      const action=mapKey(key);
+      if(action){pad(action);setTimeout(()=>pad(action,true),110);}
+      return;
+    }
+    if(key==='Shift'){shift=!shift;return;}
+    if(!field?.isConnected||field.readOnly)return;
+    if(key==='Enter'&&field.tagName!=='TEXTAREA'){
+      if(field.closest('.radio'))field.form.requestSubmit();
+      else if(field.type==='search')content.querySelector('.vault-card:not([hidden]) button')?.click();
+      else if(field.closest('#contact'))field.form.elements.namedItem(field.name==='name'?'email':field.name==='email'?'company':'message')?.focus();
+      return;
+    }
+    let start=field.selectionStart??field.value.length,end=field.selectionEnd??start;
+    if(key.startsWith('Arrow')){
+      const next=key==='ArrowUp'?0:key==='ArrowDown'?field.value.length:Math.max(0,start+(key==='ArrowLeft'?-1:1));
+      if(field.type!=='email')field.setSelectionRange(next,next);
+      return;
+    }
+    if(key==='Backspace'&&start===end)start=Math.max(0,start-1);
+    const insert=key==='Backspace'?'':key==='Enter'?'\n':shift?key.toUpperCase():key;
+    shift=false;
+    if(field.maxLength>=0&&field.value.length-end+start+insert.length>field.maxLength)return;
+    if(field.type==='email')field.value=field.value.slice(0,start)+insert+field.value.slice(end);
+    else field.setRangeText(insert,start,end,'end');
+    field.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  const mapKey=k=>({a:'ArrowLeft',d:'ArrowRight',w:'ArrowUp',s:'ArrowDown',' ':'Confirm',Enter:'Confirm',x:'Confirm',b:'Back',r:'Restart'})[k]||(k.startsWith('Arrow')?k:null);
+  function pad(key,release=false){
+    if(!key||active!=='games')return;
+    if(!release)scene?.padPress(key);
+    window.dispatchEvent(new CustomEvent(release?'helm-release':'helm-pad',{detail:key}));
+  }
+  function hardware(e){
+    if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey)return;
+    if(raised&&active!=='games'&&field?.isConnected&&e.target===keyButton&&
+       (e.key.length===1||['Backspace','Enter'].includes(e.key))){
+      e.preventDefault();typeKey(e.key);return;
+    }
+    if(e.type==='keydown')scene?.press(e.key);
+    if(active!=='games'||e.target.closest?.('input,textarea,select,[contenteditable]'))return;
+    if(e.target.closest?.('button')&&['Enter',' '].includes(e.key)&&e.target.matches(':focus-visible'))return;
+    const key=mapKey(e.key.length===1?e.key.toLowerCase():e.key);
+    if(!key)return;
+    e.preventDefault();e.stopPropagation();
+    if(!e.repeat||key.startsWith('Arrow'))pad(key,e.type==='keyup');
+  }
+  document.addEventListener('keydown',hardware,true);
+  document.addEventListener('keyup',hardware,true);
+  function startPractice(){
+    if(active!=='settings')return;
+    cleanup?.();
+    const phrase='pilot the ship through the quiet stars and guide the crew safely home past saturn and the moon ';
+    content.innerHTML=`<div class="practice"><small>FLIGHT TYPING · 30 SECONDS</small><output></output>
+      <p></p><input type="text" aria-label="Typing challenge" placeholder="Start typing to launch" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <button data-action="speed">Restart</button> <button data-go="settings">Ship controls</button></div>`;
+    const out=content.querySelector('output'),line=content.querySelector('p');
+    const input=field=content.querySelector('input');
+    keyButton.hidden=!scene;
+    let started=0,tick,best=0;
+    try{best=Number(localStorage.getItem('vlad.typing.best'))||0;}catch{}
+    function score(){
+      const elapsed=started?Math.min(30,(performance.now()-started)/1000):0;
+      const value=input.value,target=phrase.repeat(Math.ceil(value.length/phrase.length)+2);
+      let correct=0;
+      for(let i=0;i<value.length;i++)if(value[i]===target[i])correct++;
+      const wpm=Math.round(correct*12/Math.max(1,elapsed));
+      const accuracy=value.length?Math.round(correct/value.length*100):100;
+      if(elapsed>=30){
+        clearInterval(tick);input.readOnly=true;
+        best=Math.max(best,wpm);
+        try{localStorage.setItem('vlad.typing.best',best);}catch{}
+      }
+      out.textContent=Math.ceil(30-elapsed)+'s   ·   '+wpm+' WPM   ·   '+accuracy+'%   ·   Best '+best;
+      line.textContent=input.readOnly?'Flight complete. Restart for another run.':target.slice(value.length,value.length+68);
+      input.classList.toggle('miss',correct<value.length);
+    }
+    input.onpaste=e=>e.preventDefault();
+    input.oninput=()=>{
+      if(!started&&input.value){started=performance.now();tick=setInterval(score,250);}
+      score();
+    };
+    cleanup=()=>clearInterval(tick);
+    score();
+    if(raised){input.inputMode='none';input.focus({preventScroll:true});}
+    else if(!matchMedia('(pointer: coarse)').matches)input.focus({preventScroll:true});
+  }
   function clear(){
+    if(raised)toggleKeys(false);
+    field=null;
     clearTimeout(timer);
     cleanup?.(); cleanup=null;
     if(section) $('#main-content').append(section);
@@ -96,9 +230,36 @@ export function mountDesk(projects) {
     for(const el of root.children) el.inert=false;
     lastFocus?.focus({preventScroll:true});
   }
+  let story;
+  async function biography(host){
+    const timeline=document.createElement('ol');
+    timeline.className='chapters';
+    host.append(timeline);
+    try{
+      story??=fetch('./about.html').then(r=>{
+        if(!r.ok)throw Error('About unavailable');
+        return r.text();
+      });
+      const doc=new DOMParser().parseFromString(await story,'text/html');
+      if(!timeline.isConnected)return;
+      const art=['./profile.jpg','./media/yt-video-1.jpg',projects[0].previewImg,$('.cred-ccp-media img').getAttribute('src')];
+      const steps=[...doc.querySelectorAll('.about-chapter')].map((chapter,i)=>[
+        chapter.querySelector('h3').textContent,chapter.querySelector('p').textContent.trim(),art[i]
+      ]);
+      steps.push(['Next orbit','I want to bring my interests in accessible apps, machine learning and cloud development into a 500-hour OJT starting December 2026.',projects[1].previewImg]);
+      for(const [title,copy,src] of steps){
+        const item=document.createElement('li');
+        item.innerHTML='<img loading="lazy" alt=""><div><h3></h3><p></p></div>';
+        item.querySelector('img').src=src;
+        item.querySelector('h3').textContent=title;
+        item.querySelector('p').textContent=copy;
+        timeline.append(item);
+      }
+    }catch{story=null;timeline.remove();}
+  }
   function settings(){
     const select=(key,title,options)=>'<label>'+title+'<select name="'+key+'">'+options.map(v=>'<option '+(v===prefs[key]?'selected':'')+'>'+v+'</option>').join('')+'</select></label>';
-    return `<div class="switches">${select('graphics','Graphics',['High','Balanced','Lite'])}
+    return `<button class="speed-start" data-action="speed">⌨ &nbsp; Flight typing · 30 seconds</button><div class="switches">${select('graphics','Graphics',['High','Balanced','Lite'])}
       ${select('lighting','Cabin lights',['Daylight','Amber','Night'])}
       <label>Camera zoom<input type="range" name="zoom" min=".8" max="1.65" step=".05" value="${prefs.zoom}"></label>
       <label>Reduce motion<input type="checkbox" name="reduce" ${prefs.motion?'':'checked'}></label>
@@ -107,6 +268,7 @@ export function mountDesk(projects) {
   }
   // Session-only memory. Messages stay in this tab and are inserted as text.
   const conversations={mango:[],pixel:[]};
+  const friends={};
   const topics={};
   const apps=[
     [/cert|vault|credential|education/,'education'],[/skill|tech|tool/,'tech-stack'],
@@ -157,11 +319,44 @@ export function mountDesk(projects) {
     function answer(text){
       const q=text.toLowerCase();
       const words=q.split(/[^a-z]+/);
+      const introduction=text.match(/^(?:my name is|call me|i go by)\s+([\p{L} '-]{1,30})/iu);
+      if(introduction){
+        friends[key]=introduction[1].trim();
+        scene?.command(key,'wave');
+        return 'Welcome aboard, '+friends[key]+'. I’ll remember that until this tab closes.';
+      }
+      const visitor=friends[key]||'Captain';
+      if(/my name|who am i/.test(q))return friends[key]?'You’re '+visitor+'.':'I call you Captain. Try “call me Sam” to change it.';
       if(/^(forget|clear chat)/.test(q)){
+        delete friends[key];
         history.length=0;delete topics[key];log.replaceChildren();
         return 'Log cleared. Your secrets are safe from PIXEL.';
       }
       if(/\b(no|never|don.t|not)\b/.test(q))return 'Standing by. No changes made.';
+      if(/thank|nice job|well done|good (bot|job)|awesome/.test(q)){
+        scene?.command(key,'celebrate');
+        return mango?'Anytime, '+visitor+'. I’ll put that on my performance review.':'Compliment logged. Fans spinning at a perfectly normal speed.';
+      }
+      if(/sad|tired|stress|rough day|lonely/.test(q)){
+        scene?.command(key,'listen');
+        return 'Sorry it’s been a rough one, '+visitor+'. Want a quieter view? Say “fly to deep space” or ask me for a joke.';
+      }
+      if(/how (are|r) (you|u)|how.s it going|what.s up/.test(q)){
+        scene?.command(key,'wave');
+        return mango?'Fully charged. PIXEL has stopped vacuuming my snacks, so things are looking up. How about you?':'Running smoothly. I found three bugs and one mango peel.';
+      }
+      if(/who are you|are you (real|ai)|what can you do|^help/.test(q)){
+        scene?.command(key,'wave');
+        return 'I’m '+stations[key]+', a local scripted guide. Try “open skills”, “play memory”, “fly to the Moon” or ask about any project.';
+      }
+      if(/where are we|current (orbit|location)|where am i/.test(q))return 'We’re in '+routes[prefs.route]+'. Try “fly to Saturn”.';
+      if(/joke|make me laugh/.test(q)){
+        scene?.react(key);
+        return mango?'Why did the developer leave Earth? Too many dependencies in the atmosphere.':'I told the keyboard a joke. It lost Control.';
+      }
+      if(/typing (test|challenge)|practice typing/.test(q)){
+        open('settings');startPractice();return 'Keyboard ready. The clock starts with your first character.';
+      }
       const route=routes.findIndex(r=>q.includes(r.toLowerCase().split(' orbit')[0]));
       if(route>=0&&/\b(jump|travel|go|take|fly|set|warp|visit|switch)\b/.test(q)){
         if(!scene)return 'Navigation needs the 3D desk.';
@@ -194,8 +389,10 @@ export function mountDesk(projects) {
         return 'Vlad’s CS average is 1.77. His credentials include CCP, Cisco Data Analytics Essentials and Python, Django & AWS. Say “open vault” for the originals and CCP verification.';
       }
       if(topics[key]==='education'&&/verify|issuer|issued|which one/.test(q))return $('.cred-ccp-id').textContent.trim()+' · Say “open vault” for verification.';
+      if(topics[key]==='education'&&/more|school|college|where|study|studied/.test(q))return $('.cred-school').textContent.trim()+' · '+$('.cred-degree-title').textContent.trim()+' · '+$('.cred-degree-timeline').textContent.trim();
       const prior=topics[key];
       if(requested)topics[key]=requested;
+      if(prior?.id&&!requested&&/repo|github|link|demo/.test(q))return prior.liveUrl||prior.repoUrl||'Say “open it” for the project details.';
       const p=requested||(prior?.id&&/it\b|that|more|role|stack|built|technolog|language|when|used|tools|details|how/.test(q)?prior:null);
       if(p){
         if(/stack|technolog|language|used|tool/.test(q))return p.title+' uses '+p.stack.join(', ')+'.';
@@ -212,6 +409,7 @@ export function mountDesk(projects) {
       if(/project|work|build/.test(q))return 'Ask me by name about '+projects.filter(p=>p.featured).map(p=>p.title).join(', ')+'.';
       if(/^(hi|hello|hey)\b/.test(q))return mango?'Hey! Saving a mango for you.':'Signal locked. Welcome aboard.';
       if(/secret|joke|diagnostic/.test(q))return replies[index++%replies.length];
+      scene?.command(key,'listen');
       return 'I know a few commands. Try “projects”, “skills”, “about Vlad”, “dance” or “dock”.';
     }
     form.onsubmit=e=>{
@@ -248,8 +446,10 @@ export function mountDesk(projects) {
       const oldText=back.textContent;
       back.textContent='← '+(viewer==='game'?'Arcade':viewer==='video'?'Reels':'Archive');
       panel.querySelector('.terminal-box').append(layer);
+
       cleanup=()=>{
         if(!layer.hidden)back.click();
+        certImage.classList.remove('expanded');
         back.textContent=oldText;
         document.body.append(layer);
       };
@@ -262,7 +462,8 @@ export function mountDesk(projects) {
       panel.classList.toggle('conversation',key==='mango'||key==='pixel');
       root.classList.add('engaged');
       panel.hidden=false;
-      for(const el of root.children) el.inert=el!==panel;
+      for(const el of root.children) el.inert=el!==panel&&!(el===canvas&&onScreen);
+      keyButton.hidden=!onScreen||!['projects','contact','pixel','mango','games'].includes(key);
       $('#station-name').textContent=stations[key]||'All stations';
       content.scrollTop=0;
       panel.querySelector('[data-action=close]').focus({preventScroll:true});
@@ -271,7 +472,7 @@ export function mountDesk(projects) {
       }else if(key==='profile'){
         content.innerHTML=`<div class="bio"><img src="./profile.jpg" alt="Vlad Neri"><div><h2>Mikael Vladimir M. Neri</h2><p>${$('.about-editorial-quote').textContent.trim()}</p><a href="./Neri_Vladimir_Resume.pdf" download>Download résumé ↓</a> <a href="./about.html">Full bio ↗</a></div></div>`;
         const metrics=$('.legacy-hero .metrics-strip').cloneNode(true);
-        metrics.classList.add('is-revealed'); content.append(metrics);
+        metrics.classList.add('is-revealed'); biography(content);content.append(metrics);
       }else if(key==='settings') content.innerHTML=settings();
       else if(key==='navigation'){
         content.innerHTML='<div class="station-list">'+routes.map((name,i)=>'<button data-route="'+i+'" aria-pressed="'+(i===prefs.route)+'">'+name+'</button>').join('')+buttons(['settings'])+'</div>';
@@ -290,9 +491,9 @@ export function mountDesk(projects) {
       }else if(key==='games'){
         content.textContent='Opening arcade…';
         const loading=content.firstChild;
-        import('./arcade.js?v=helm').then(({arcade})=>{
+        import('./arcade.js?v=pilot').then(({arcade})=>{
           if(active!==key||!content.contains(loading))return;
-          const release=cleanup,stop=arcade(content,scene,opponent);
+          const release=cleanup,stop=arcade(content,scene,opponent,gameNames);
           cleanup=()=>{stop();release?.();};
           if(request.game>=0)content.querySelector('[data-game="'+request.game+'"]')?.click();
         }).catch(()=>{if(active===key)content.innerHTML='<button class="play-original">Play 2048</button>';});
@@ -346,7 +547,7 @@ export function mountDesk(projects) {
   }
   window.addEventListener('desk-projects',()=>open('projects',true));
   root.addEventListener('input',({target:t})=>{
-    if(active!=='settings')return;
+    if(active!=='settings'||!t.name)return;
     if(t.name==='reduce') prefs.motion=!t.checked;
     else prefs[t.name]=t.name==='zoom'?Number(t.value):t.value;
     scene?.configure();
@@ -362,11 +563,17 @@ export function mountDesk(projects) {
     }
     if(go)open(go);
     if(route!==undefined)travel(Number(route));
+    if(action==='keys'){
+      if(!field?.isConnected)field=content.querySelector('input[type=search],.radio input,#contact-name,.practice input');
+      toggleKeys(!raised);
+      if(!raised)field?.focus();
+    }
+    if(action==='speed')startPractice();
     if(action==='close')close();
     if(action==='sound')sound();
     if(action==='reset'){
       prefs.zoom=1;scene?.reset();
-      if(active==='settings')content.querySelector('[name=zoom]').value=1;
+      if(active==='settings'&&content.querySelector('[name=zoom]'))content.querySelector('[name=zoom]').value=1;
     }
     if(action==='fullscreen'){
       const task=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
@@ -376,6 +583,7 @@ export function mountDesk(projects) {
     if(b.matches('.play-original'))window.openGame2048();
   });
   document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&raised){toggleKeys(false);return;}
     if(!active||$('.modal-overlay:not([hidden]),.game-modal-overlay:not([hidden])'))return;
     if(e.key==='Escape')close();
     if(e.key==='Tab'&&!panel.hidden){
@@ -396,14 +604,21 @@ export function mountDesk(projects) {
     root.classList.add('lite-fallback');
   }
   const watchdog=setTimeout(()=>offline('3D startup timed out'),10000);
-  import('./bridge.js?v=helm').then(({bridge})=>{
+  import('./bridge.js?v=pilot').then(({bridge})=>{
     if(fallback)return;
-    scene=bridge(canvas,prefs,key=>{chirp();open(key);},(key,x,y)=>{
+    scene=bridge(canvas,prefs,(key,value)=>{
+      if(key==='pad'||key==='release')return pad(value,key==='release');
+      if(key==='key')return typeKey(value);
+      chirp();
+      if(key==='typing'){
+        open('settings');startPractice();toggleKeys(true);
+      }else open(key);
+    },(key,x,y)=>{
       const tag=$('.target-tag');
       if(active)return;
       tag.textContent=key==='mango'?'VLD-01 · Chat or drag':stations[key]||({lights:'Cycle cabin lighting',jump:'Jump to next orbit'})[key]||'';
       tag.style.left=Math.max(8,Math.min(innerWidth-202,x+16))+'px';tag.style.top=Math.max(8,y-45)+'px';
-    },offline,projects);
+    },offline,projects,gameNames,routes);
     clearTimeout(watchdog);
     if(!active)say(innerWidth<700?'Swipe to explore · Pinch to zoom':'Drag to look around  /  Select a device',3900);
   }).catch(offline);
