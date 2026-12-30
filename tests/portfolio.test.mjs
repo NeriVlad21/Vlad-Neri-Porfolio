@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import {
   ROLE_SLIDES,
@@ -59,12 +60,12 @@ test('PROJECTS includes FSLAMES, Jonathan Photography, and Food Recommender as t
   assert.equal(jonathan?.liveUrl, 'https://jonathanphotography.page.gd/');
 
   const food = getProjectById(PROJECTS, 'panlasang-pinoy');
-  assert.equal(food?.previewImg, './previews/food-recommender.png');
+  assert.equal(food?.previewImg, './cv-assets/food-recommender-cv.jpg');
   assert.equal(food?.featured, true);
 
   const barangay = getProjectById(PROJECTS, 'barangay-one');
   assert.equal(barangay?.liveUrl, 'https://barangayone.pages.dev/');
-  assert.equal(barangay?.previewImg, './previews/barangay-one.png');
+  assert.equal(barangay?.previewImg, './cv-assets/barangayone-cv.jpg');
   assert.ok(!barangay?.featured);
 
   const withPreviews = PROJECTS.filter((p) => Boolean(p.previewImg));
@@ -157,9 +158,10 @@ test('2048 moveBoardMatrix and isBoardGameOver work across directions', () => {
   assert.equal(isBoardGameOver(stuckBoard), true);
 });
 
-test('all 11 projects include structured caseStudy fields and WebP preview metadata', () => {
+test('all 11 projects include structured caseStudy fields and locally available previews', () => {
   for (const p of PROJECTS) {
-    assert.ok(p.previewWebp && p.previewWebp.endsWith('.webp'), `${p.id} should define previewWebp`);
+    assert.match(p.previewImg, /^\.\/cv-assets\/.+-cv\.jpg$/);
+    assert.ok(existsSync(new URL('../public/' + p.previewImg, import.meta.url)), `${p.id} missing preview`);
     assert.ok(p.previewWidth > 0 && p.previewHeight > 0, `${p.id} should define preview dimensions`);
     assert.ok(p.caseStudy?.problem, `${p.id} caseStudy.problem required`);
     assert.ok(p.caseStudy?.role, `${p.id} caseStudy.role required`);

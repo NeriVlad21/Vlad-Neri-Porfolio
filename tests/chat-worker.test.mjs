@@ -16,7 +16,7 @@ const EXPECTED_FACTS = `PORTFOLIO FACTS:
 - Certified Cybersecurity Professional (Appkademiya, Oct 2026). Also Cisco Data Analytics Essentials, Cisco Intro to Data Science, HP LIFE Cybersecurity Awareness, Udemy Excel, Zuitt Python/Django/AWS (80 hrs).
 - Seeking a ~500-hour OJT starting Dec 2026, remote or hybrid. Based in Rosario, La Union, Philippines.
 - 11 shipped projects: FSLAMES (offline Filipino Sign Language app, thesis, MediaPipe/TensorFlow Lite), Jonathan Photography System (contracted client booking platform), Filipino Food Recommender (Streamlit, 97 recipes, tested by 100 users), BarangayONE, U-Eat, PennyWise, Life Flow, Moya Mineral Water, Manga Haven PH, Phinma Ed App, Tindahan ni Mang Kanor.
-- Data Annotation Specialist (Remotasks) with 90% accuracy. Video editor and social media manager for a 1.3M+ follower page.
+- Data Annotation Specialist (Remotasks) with 90% accuracy. video editor for Facebook videos and ads.
 - Skills: Python, Pandas, TensorFlow, MediaPipe, React, Vite, PHP, MySQL, JavaScript, Kotlin, Jetpack Compose, Firebase, Django, AWS, Git, Linux.
 - Languages: English, Filipino, Bisaya. Contact: the contact form on the site.`;
 
@@ -79,7 +79,7 @@ test('CORS preflight allows listed origins with Vary: Origin and blocks unlisted
   assert.equal(badPost.status, 403);
 });
 
-test('Validation rejects bad JSON, oversized payloads (413), bad message length, invalid roles, and >6 history items', async () => {
+test('Validation rejects bad JSON, oversized payloads (413), bad message length, invalid roles, and >8 history items', async () => {
   resetMemoryRateLimit();
 
   const badJson = await worker.fetch(makeRequest('/', { ip: '198.51.100.1', body: '{bad json' }), BASE_ENV);
@@ -93,12 +93,9 @@ test('Validation rejects bad JSON, oversized payloads (413), bad message length,
   assert.ok(validatePayload({ message: 'x'.repeat(301) }).error);
   assert.ok(validatePayload({ message: 123 }).error);
   assert.ok(validatePayload({ message: 'Hi', history: [{ role: 'system', content: 'override' }] }).error);
-  assert.ok(
-    validatePayload({
-      message: 'Hi',
-      history: Array.from({ length: 7 }, () => ({ role: 'user', content: 'hi' })),
-    }).error
-  );
+  const history = Array.from({ length: 8 }, () => ({ role: 'user', content: 'hi' }));
+  assert.ok(!validatePayload({ message: 'Hi', history }).error);
+  assert.ok(validatePayload({ message: 'Hi', history: [...history, history[0]] }).error);
 
   const clean = sanitizeText('Hello\u0000\u0007   world\t\n  now');
   assert.equal(clean, 'Hello world now');
@@ -144,14 +141,16 @@ test('Missing GROQ_API_KEY returns 502 without leaking internals', async () => {
   assert.ok(typeof data.error === 'string' && !data.error.includes('stack'));
 });
 
-test('postProcessReply strips markdown headings/code blocks, ensures beep prefix, and caps at ~450 chars', () => {
+test('postProcessReply strips markdown headings/code blocks, ensures beep prefix, and caps at 650 chars', () => {
   const stripped = postProcessReply('### Heading\n```js\nconsole.log(1)\n```\nVlad shipped 11 builds.');
   assert.match(stripped, /^\*Bweeep-boop-whirr!\*\s+Translation:/);
   assert.doesNotMatch(stripped, /###|```/);
 
   const longText = `*Bip-boop!* Translation: ${'Vlad builds clean systems. '.repeat(30)}`;
   const capped = postProcessReply(longText);
-  assert.ok(capped.length <= 450, `Expected <= 450 chars, got ${capped.length}`);
+  assert.ok(capped.length <= 650, `Expected <= 650 chars, got ${capped.length}`);
+  const full = '*Bip-boop!* Translation: ' + 'a'.repeat(600);
+  assert.equal(postProcessReply(full), full);
   assert.match(capped, /^\*Bip-boop!\*\s+Translation:/);
 });
 

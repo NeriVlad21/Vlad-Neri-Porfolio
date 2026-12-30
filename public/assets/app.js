@@ -27,9 +27,19 @@ const FORM_ENDPOINT = CONTACT_WORKER_ENDPOINT;
 document.addEventListener('DOMContentLoaded', () => {
   const body = document.body;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const desk = !!document.querySelector('#point-portrait') && !location.hash &&
+    !['classic','inquiry','topic','type','play2048'].some(key => new URLSearchParams(location.search).has(key));
+  const finePointer = !desk && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-  import('./portrait.js?v=section-particle-fade').then(({ initPortrait }) => initPortrait({ reducedMotion })).catch(console.error);
+  if (desk) {
+    import('./desk.js').then(m => m.mountDesk(PROJECTS)).catch(error => {
+      console.error(error);
+      location.replace('?classic');
+    });
+  } else {
+    import('./portrait.js?v=section-particle-fade').then(({ initPortrait }) => initPortrait({ reducedMotion })).catch(console.error);
+    document.querySelector('.top-bar-nav')?.insertAdjacentHTML('afterbegin','<a href="./" class="return-desk">Space desk</a>');
+  }
 
   // Helper: Clean failsafe handler when images finish loading or fail
   const wireMediaFrame = (container) => {
@@ -147,7 +157,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // 2. PULL-CHAIN THEME TOGGLE (OBSIDIAN NIGHT <-> LIGHT MODE)
   // =======================================================================
   const themeToggle = document.getElementById('theme-toggle');
-  if (localStorage.getItem('theme') === 'light') {
+  if (!desk && localStorage.getItem('theme') === 'light') {
     body.classList.add('light-mode');
     if (themeToggle) themeToggle.setAttribute('aria-pressed', 'true');
   }
@@ -165,7 +175,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // =======================================================================
   // 3. DUAL-MODE STARFIELD: STAR WARS WARP + VLADGPT SKY (PAUSED UNDER REDUCED MOTION)
   // =======================================================================
-  const canvas = document.getElementById('starfield');
+  const canvas = !desk && document.getElementById('starfield');
   const progressBar = document.getElementById('scroll-progress-bar');
   let activeBgTheme = SECTION_THEMES.about;
   let triggerHyperspeed = () => {};
@@ -838,6 +848,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   const scrollToProjectCard = (projectId) => {
+    if (desk) window.dispatchEvent(new Event('desk-projects'));
     let targetCard = document.getElementById(`project-${projectId}`);
     if (!targetCard && typeof ensureAllProjectsVisible === 'function') {
       ensureAllProjectsVisible();
@@ -977,7 +988,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Swipe / drag support on mobile and desktop (disabled under reduced motion where native scroll applies)
-    if (!reducedMotion) {
+    if (!reducedMotion && !desk) {
       let pointerActive = false;
       let dragging = false;
       let startX = 0;
@@ -2124,5 +2135,5 @@ document.addEventListener('DOMContentLoaded', () => {
     openGame2048();
   }
 
-  initMascot();
+  if (!desk) initMascot();
 });

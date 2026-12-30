@@ -102,19 +102,25 @@ test('submitInquiryRequest handles honeypot, REPLACE fallback, live POST success
   assert.equal(unconf.reason, 'unconfigured');
   assert.ok(unconf.mailtoUrl.startsWith('mailto:mereziko@gmail.com?subject='));
 
-  // Successful POST sends exact JSON shape
+  // Successful POST sends named fields to the email gateway.
   let capturedBody = null;
   const sent = await submitInquiryRequest(baseFields, {
     endpoint: 'https://api.example.com/contact',
     fetchImpl: async (url, init) => {
       assert.equal(url, 'https://api.example.com/contact');
       assert.equal(init.method, 'POST');
-      capturedBody = JSON.parse(init.body);
+      assert.match(init.headers['Content-Type'], /^application\/x-www-form-urlencoded/);
+      capturedBody = Object.fromEntries(new URLSearchParams(init.body));
       return { ok: true, status: 200, json: async () => ({ ok: true }) };
     },
   });
   assert.equal(sent.status, 'sent');
-  assert.deepEqual(Object.keys(capturedBody).sort(), ['company', 'email', 'message', 'name', 'type', 'website']);
+  assert.deepEqual(capturedBody, {
+    name: baseFields.name, email: baseFields.email, message: baseFields.message,
+    company: baseFields.company, inquiry: baseFields.type, _replyto: baseFields.email,
+    _subject: `Portfolio inquiry: ${baseFields.type}`, _template: 'table', _honey: '',
+    _url: 'https://vladneri.mereziko.workers.dev/#contact',
+  });
 
   // Network error falls back to mailto
   const failed = await submitInquiryRequest(baseFields, {
