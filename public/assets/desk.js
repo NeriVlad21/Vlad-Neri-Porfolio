@@ -24,7 +24,7 @@ export function mountDesk(projects) {
   root.innerHTML = `
     <canvas id="port" aria-label="Vlad’s interactive 3D workstation. Drag to look around or use Stations."></canvas>
     <header class="flight-bar">
-      <div class="insignia"><svg viewBox="0 0 44 36"><path fill="#98edff" d="M0 2h10l12 20L34 2h10L22 36Z"/><path fill="white" d="M15 2h14l-7 12Z"/></svg><div>Vlad Neri<small>COMMAND DECK</small></div></div>
+      <div class="insignia"><svg viewBox="0 0 44 36"><path fill="#98edff" d="M0 2h10l12 20L34 2h10L22 36Z"/><path fill="white" d="M15 2h14l-7 12Z"/></svg><div>Vlad Neri<small>VLAD.OS   /   01</small></div></div>
       <div class="tools">
         <a href="?classic">Classic portfolio ↗</a>
         <button data-action="sound" aria-label="Sound" aria-pressed="false" title="Sound">${icon('sound')}</button>
@@ -34,13 +34,16 @@ export function mountDesk(projects) {
     </header>
     <div class="transmission" role="status"></div>
     <div class="target-tag"></div>
+    <div class="bay-selector" role="group" aria-label="Camera views">
+      <button data-bay="-1">‹ Systems</button><button data-bay="0">Center</button><button data-bay="1">Hologram ›</button>
+    </div>
     <div class="flight-foot">
       <button class="route" data-go="navigation">${icon('navigation')}<span>Earth orbit</span></button>
       <nav aria-label="Workstation">${buttons(['profile','projects','contact','games'])}<button data-go="menu">${icon('menu')}Stations</button></nav>
       <div class="telemetry"><button data-action="reset" title="Reset camera" aria-label="Reset camera">${icon('reset')}</button><time></time></div>
     </div>
     <div id="terminal" role="dialog" aria-modal="true" aria-labelledby="station-name" hidden>
-      <div class="terminal-box"><div class="terminal-top"><button data-go="menu">☰ Stations</button><strong id="station-name"></strong><button data-action="close" aria-label="Close station">×</button></div>
+      <div class="terminal-box"><div class="terminal-top"><button data-go="menu">☰ Stations</button><strong id="station-name"></strong><button data-action="close" aria-label="Close station">← Desk</button></div>
       <div class="readout"></div></div>
     </div>`;
   const panel=$('#terminal'), content=$('.readout'), canvas=$('#port');
@@ -88,6 +91,7 @@ export function mountDesk(projects) {
   }
   function close(){
     clear(); panel.hidden=true; active=null;
+    root.classList.remove('engaged');say('');
     scene?.focus(null);
     for(const el of root.children) el.inert=false;
     lastFocus?.focus({preventScroll:true});
@@ -108,7 +112,11 @@ export function mountDesk(projects) {
     scene?.focus(key);
     $('.target-tag').textContent='';
     say('');
+    root.classList.toggle('still',!prefs.motion);
     const display=()=>{
+      say('');
+      panel.classList.toggle('conversation',key==='mango'||key==='pixel');
+      root.classList.add('engaged');
       panel.hidden=false;
       for(const el of root.children) el.inert=el!==panel;
       $('#station-name').textContent=stations[key]||'All stations';
@@ -168,7 +176,10 @@ export function mountDesk(projects) {
       }
     };
     if(instant||!panel.hidden||!scene||!prefs.motion||key==='menu')display();
-    else timer=setTimeout(display,490);
+    else{
+      say(stations[key],620);
+      timer=setTimeout(display,535);
+    }
   }
   window.addEventListener('desk-projects',()=>open('projects',true));
   root.addEventListener('input',({target:t})=>{
@@ -183,6 +194,9 @@ export function mountDesk(projects) {
     if(!b)return;
     const {go,action,route}=b.dataset;
     if(go||action||route)chirp();
+    if(b.dataset.bay!==undefined){
+      scene?.bay(Number(b.dataset.bay));say('');
+    }
     if(go)open(go);
     if(route!==undefined){
       prefs.route=Number(route); $('.route span').textContent=routes[prefs.route];
@@ -221,14 +235,15 @@ export function mountDesk(projects) {
     root.classList.add('lite-fallback');
   }
   const watchdog=setTimeout(()=>offline('3D startup timed out'),10000);
-  import('./bridge.js').then(({bridge})=>{
+  import('./bridge.js?v=cabin').then(({bridge})=>{
     if(fallback)return;
     scene=bridge(canvas,prefs,key=>{chirp();open(key);},(key,x,y)=>{
       const tag=$('.target-tag');
+      if(active)return;
       tag.textContent=stations[key]||'';
-      tag.style.left=Math.min(innerWidth-165,x+14)+'px';tag.style.top=Math.max(8,y-45)+'px';
+      tag.style.left=Math.max(8,Math.min(innerWidth-202,x+16))+'px';tag.style.top=Math.max(8,y-45)+'px';
     },offline,projects);
     clearTimeout(watchdog);
-    if(!active)say('MANGO-01   /   Welcome aboard Vlad’s desk. Drag to look around, tap a device to explore.',7000);
+    if(!active)say(innerWidth<700?'Swipe to explore · Pinch to zoom':'Drag to look around  /  Select a device',3900);
   }).catch(offline);
 }

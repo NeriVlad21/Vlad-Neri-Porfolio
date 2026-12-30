@@ -48,11 +48,11 @@ export function sky(route) {
   }
   if(route>2)return canvas;
   const earth=route===0,saturn=route===2;
-  const X=earth?1410:1260,Y=earth?1230:355,R=earth?1080:207;
+  const X=earth?1080:1090,Y=earth?1072:360,R=earth?810:154;
   function rings(front){
     c.save();c.translate(X,Y);c.rotate(-.24);c.scale(1,.19);
-    for(let i=244;i<477;i++){
-      if(i>381&&i<396)continue;
+    for(let i=184;i<347;i++){
+      if(i>281&&i<294)continue;
       c.strokeStyle='rgba(234,205,165,'+(rand()*.55+.12)+')';
       c.beginPath();c.arc(0,0,i,front?0:Math.PI,front?Math.PI:2*Math.PI);c.stroke();
     }c.restore();
@@ -69,11 +69,15 @@ export function sky(route) {
     const f=fbm(u*13+8,z*10+v*5);
     const rim=Math.exp(-z*13);
     if(earth){
-      const cloud=Math.max(0,fbm(u*41+f*4,z*24+f*2)-.42)*490;
-      const land=f>.58?30:0;
-      im.data[i]=(5+land+cloud)*light+rim*195;
-      im.data[i+1]=(37+land+cloud)*light+rim*230;
-      im.data[i+2]=(95+cloud)*light+rim*255+12;
+      const cloud=Math.max(0,fbm(u*41+f*4,z*24+f*2)-.39)*355;
+      const land=f>.56?21:0;
+      const day=Math.min(1,Math.max(0,.16-u*2.6+noise(u*14,v*15)*.18));
+      const dusk=day*day*(3-2*day);
+      const coast=land&&rand()>.964&&noise(u*95,z*80)>.5?rand()*235*(1-dusk):0;
+      const scatter=Math.exp(-z*6);
+      im.data[i]=(5+land+cloud)*light*dusk+rim*153+coast+4;
+      im.data[i+1]=(56+land+cloud)*light*dusk+rim*184+coast*.62+scatter*97+11;
+      im.data[i+2]=(110+cloud)*light*dusk+rim*213+scatter*174+24;
     }else{
       const b=saturn?168+noise(4,v*54)*56+Math.sin(v*22)*18:f*240;
       im.data[i]=b*light+8;im.data[i+1]=b*light*(saturn?.81:.97)+8;im.data[i+2]=b*light*(saturn?.57:1)+14;
@@ -83,8 +87,8 @@ export function sky(route) {
   if(saturn)rings(true);
   if(earth){
     c.globalCompositeOperation='lighter';
-    glow(908,272,290,'#ff874379');glow(908,272,95,'#ffbe79ef');glow(908,272,29,'#ffffff');
-    c.save();c.translate(908,272);c.scale(1,.016);glow(0,0,550,'#ffc594aa');c.restore();
+    glow(793,315,240,'#ff90444a');glow(793,315,60,'#ffbe79ef');glow(793,315,29,'#ffffff');
+    c.save();c.translate(793,315);c.scale(1,.016);glow(0,0,550,'#ffc594aa');c.restore();
   }
   return canvas;
 }
