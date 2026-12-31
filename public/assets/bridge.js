@@ -1,10 +1,10 @@
 import {installHardware,keyboard} from './hardware.js?v=12';
-import {MEDIA_SHOWCASE,TECH_STACK_NODES} from './portfolio-logic.js';
+import {shortcuts} from './flight/screen-targets.js?v=14';
 import * as T from './vendor/three/three.module.js';
 import {universe,courses} from './orbit.js?v=11';
 import {chassis,curve,finish,glassPanel,outfit} from './fabrication.js?v=12';
 
-export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,routes){
+export function bridge(canvas,prefs,select,hover,offline,routes){
   const renderer=new T.WebGLRenderer({canvas,antialias:prefs.graphics!=='Lite',powerPreference:'high-performance'});
   canvas.addEventListener('webglcontextlost',offline,{once:true});
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(43,1,.08,100);
@@ -255,25 +255,15 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     const group=put(parent,new T.Group(),0,0,0);
     retire.push(group);return group;
   }
-  function display(p,w,h,title,accent,draw){
-    const monitor=p.name==='projects'||p.name==='tech-stack';
-    const density=monitor&&prefs.graphics!=='Lite'?2:1;
-    const c=document.createElement('canvas');c.width=1024*density;c.height=Math.round(1024*h/w)*density;
-    const g=c.getContext('2d'),map=texture(c);
-    g.scale(density,density);
-    g.imageSmoothingQuality='high';
-    const bg=g.createLinearGradient(0,0,980,c.height/density);
-    bg.addColorStop(0,accent+'4a');
-    bg.addColorStop(.57,'#0a1624');bg.addColorStop(1,'#030711');
-    g.fillStyle='#030910';g.fillRect(0,0,1024,c.height/density);
-    g.fillStyle=bg;g.fillRect(0,0,c.width,c.height);
-    function text(s,x,y,size,color='#f0f9ff',weight=500,width=1024){
-      g.fillStyle=color;g.font=weight+' '+size+'px Arial';g.fillText(s,x,y,width);
-    }
-    text('VLAD.OS    /    '+title.toUpperCase(),44,60,28,accent,600);
-    text('●',937,58,24,accent);
-    g.fillStyle='#90d9ff44';g.fillRect(42,90,940,2);
-    draw(g,text,map,c.height/density);
+  // Bake the actual app chrome and content at the native panel aspect ratio.
+  // Only the live navigation instrument needs a canvas upload on course changes.
+  const displayLoader=new T.TextureLoader();
+  const anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  function display(p,w,h,id,map){
+    const monitor=id==='projects'||id==='tech-stack';
+    map??=displayLoader.load(new URL('./flight/screen-'+id+'.webp?v=14',import.meta.url).href);
+    map.colorSpace=T.SRGBColorSpace;
+    map.anisotropy=anisotropy;
     const glass=monitor?glassPanel(w,h):new T.PlaneGeometry(w,h);
     const screen=mesh(p,glass,new T.MeshBasicMaterial({map}),0,0,.111);
     if(monitor){
@@ -304,32 +294,9 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     return p;
   }
   const main=monitor('projects',0,1.68,-.62,4.85,2.18,0);
-  display(main,4.85,2.18,'Featured work','#9bc7dd',(g,text,map)=>{
-    text('Projects',42,178,72,'#f6f6f5',600);
-    g.fillStyle='#263e50';g.beginPath();g.roundRect(630,110,350,76,14);g.fill();
-    text('Flight Typing  ↗',673,161,38,'#ffcf94',600);
-    projects.filter(p=>p.featured).slice(0,3).forEach((project,i)=>{
-      const img=new Image(),x=44+i*318;
-      img.onload=()=>{
-        g.save();g.beginPath();g.roundRect(x,210,294,160,12);g.clip();
-        g.drawImage(img,x,210,294,160);g.restore();
-        g.strokeStyle='#ecf7ff3d';g.lineWidth=2;g.stroke();map.needsUpdate=true;
-      };
-      img.src=project.previewImg;
-      const short=project.title.replace(' Photography System',' Photography').replace('Filipino Food Recommender','Food Recommender');
-      text(short,x,423,31,'#fff',600,296);
-    });
-  });
+  display(main,4.85,2.18,'projects');
   const skills=monitor('tech-stack',-3.94,1.5,.16,2.59,1.8,.48);
-  display(skills,2.59,1.8,'Systems','#abcdda',(g,text)=>{
-    text('Tech stack',44,212,91,'#f1f6fa',600);
-    TECH_STACK_NODES.filter(n=>['Python','React','MySQL','Kotlin'].includes(n.name)).forEach(({name:line},i)=>{
-      const y=325+i*100;
-      g.fillStyle='#91b5ca33';g.fillRect(42,y+33,938,2);
-      text('0'+(i+1),46,y,31,'#fac389');text(line,151,y,51);
-      text(({Python:'Machine learning',React:'Web interfaces',MySQL:'Databases',Kotlin:'Android'})[line],550,y,43,'#a5c2d2');
-    });
-  });
+  display(skills,2.59,1.8,'tech-stack');
   const deck=device('settings',0,.14,2.87);
   shadow(0,2.87,4.5,2.3);
   rounded(deck,0,-.013,0,3.38,1.36,.103,.108,trim).rotation.x=-Math.PI/2;
@@ -362,16 +329,28 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
   shadow(0,.97,3.6,1.9);
   rounded(nav,0,0,-.055,2.92,.64,.26,.065,black);
   nav.rotation.x=-.69;
-  let showCourse;
-  display(nav,2.21,.5,'Navigation','#b6dcea',(g,text,map)=>{
-    showCourse=()=>{
-      g.fillStyle='#0d1a29';g.fillRect(0,96,1024,136);
-      text(routes[prefs.route],44,181,68,'#fff',600,585);
-      text('Change course  →',667,174,34,'#b6dcea');
-      map.needsUpdate=true;
-    };
-    showCourse();
-  });
+  const chart=document.createElement('canvas');
+  chart.width=1152;chart.height=Math.round(chart.width*.5/2.21);
+  const radar=chart.getContext('2d'),courseMap=texture(chart);
+  display(nav,2.21,.5,'navigation',courseMap);
+  function showCourse(){
+    const {width,height}=chart;
+    radar.fillStyle='#071421';radar.fillRect(0,0,width,height);
+    radar.fillStyle='#11283c';radar.fillRect(0,0,width,63);
+    radar.font='600 26px monospace';radar.fillStyle='#b4d9ed';
+    radar.fillText('VLAD.OS   /   NAVIGATION',34,41);
+    radar.fillStyle='#ffc98b';radar.fillText('IN ORBIT',980,41);
+    radar.fillStyle='#eef7fc';radar.font='600 48px Arial';
+    radar.fillText(routes[prefs.route],34,147);
+    radar.fillStyle='#abd9ef';radar.font='32px Arial';
+    radar.fillText('Change course  →',841,143);
+    routes.forEach((_,i)=>{
+      radar.fillStyle=i===prefs.route?'#ffd093':'#335772';
+      radar.fillRect(34+i*99,202,84,i===prefs.route?14:8);
+    });
+    courseMap.needsUpdate=true;
+  }
+  showCourse();
   for(const side of [-1,1]){
     cylinder(nav,side*1.28,0,.105,.12,.12,steel).rotation.x=Math.PI/2;
     const dial=cylinder(nav,side*1.28,0,.176,.101,.025,black);
@@ -380,7 +359,7 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     mark.userData.control=dial.userData.control;
     ring(nav,side*1.28,0,.16,.126,.007,steel).userData.control=dial.userData.control;
   }
-  function tablet(id,x,z,w,h,angle,title,color){
+  function tablet(id,x,z,w,h,angle){
     const p=device(id,x,.129,z,angle);
     shadow(x,z,w*1.88,h*1.93);
     const face=put(p,new T.Group(),0,.13,0);face.rotation.x=-1.28;
@@ -392,56 +371,11 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     for(const side of [-1,1]){
       batch(frame,Array.from({length:5},(_,i)=>[side*(.14+i*.037),-h/2-.098,-.026,.017,.005,.018]),black);
     }
-    display(face,w,h,id==='contact'?'Comms':id==='games'?'Games':'Media',color,(g,text,map,H)=>{
-      if(id!=='contact')text(title,47,H*.55,116,'white',600);
-      if(id==='contact'){
-        const halo=g.createRadialGradient(508,623,50,508,623,455);
-        halo.addColorStop(0,'#3ab9d98e');halo.addColorStop(1,'#05172400');
-        g.fillStyle=halo;g.fillRect(0,100,1024,1060);
-        const avatar=new Image();
-        avatar.onload=()=>{
-          g.save();g.beginPath();g.arc(512,566,245,0,2*Math.PI);g.clip();
-          g.drawImage(avatar,267,321,490,490);g.restore();map.needsUpdate=true;
-        };
-        avatar.src='./profile.jpg';
-        g.strokeStyle='#96eaff';g.lineWidth=6;g.beginPath();g.arc(512,566,263,0,Math.PI*2);g.stroke();
-        g.textAlign='center';
-        text('Contact',512,1067,157,'#ffffff',600);
-        text(document.querySelector('#contact [data-copy-value]').dataset.copyValue,512,1204,61,'#abd5ea');
-        g.fillStyle='#85deec';g.beginPath();g.roundRect(120,1394,784,170,85);g.fill();
-        text('New message  ↗',512,1505,70,'#061323',600);
-        g.fillStyle='#d9faff';g.fillRect(354,H-63,316,12);
-      }else if(id==='experience'){
-        MEDIA_SHOWCASE.forEach(({poster},i)=>{
-          const img=new Image();
-          img.onload=()=>{
-            const crop=Math.min(img.width,img.height);
-            g.drawImage(img,(img.width-crop)/2,(img.height-crop)/2,crop,crop,50+i*232,355,210,210);
-            map.needsUpdate=true;
-          };
-          img.src=poster;
-        });
-      }else{
-        const art=new Image();
-        art.onload=()=>{
-          g.save();
-          g.drawImage(art,629,420,622,412,0,0,1024,H);
-          const shade=g.createLinearGradient(0,0,400,H);
-          shade.addColorStop(0,'#00051233');shade.addColorStop(1,'#000512e8');
-          g.fillStyle=shade;g.fillRect(0,0,1024,H);
-          text('Arcade',48,H*.72,148,'white',750);
-          text('0'+gameNames.length+' GAMES    /    PLAY   →',52,H*.91,54,color);
-          g.restore();map.needsUpdate=true;
-        };
-        art.src='./assets/flight/arcade.webp';
-        text(String(gameNames.length).padStart(2,'0')+' GAMES   /   PLAY   →',52,H*.75,52,color);
-        text(gameNames.slice(0,3).join('  ·  '),52,H*.91,41,'#cee1f1');
-      }
-    });
+    display(face,w,h,id);
     return face;
   }
-  tablet('experience',-3.32,3.06,1.83,1.06,.17,'TenthTide','#f8bc77');
-  const phone=tablet('contact',2.37,2.84,.78,1.37,-.14,'Contact','#99def9');
+  tablet('experience',-3.32,3.06,1.83,1.06,.17);
+  const phone=tablet('contact',2.37,2.84,.78,1.37,-.14);
   const phoneTrim=fallbackParts(phone);
   rounded(phoneTrim,0,.727,.096,.148,.015,.004,.007,trim);
   ball(phoneTrim,.125,.728,.105,.018,new T.MeshStandardMaterial({color:0x14273c,roughness:.09,metalness:.89}));
@@ -455,7 +389,7 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     const mark=surface(parent,0,0,.028,.064,.064,texture(c));
     mark.material.transparent=true;
   }
-  const game=tablet('games',4.28,2.89,1.29,.81,-.19,'Arcade','#ffd68d');
+  const game=tablet('games',4.28,2.89,1.29,.81,-.19);
   for(const s of [-1,1]){
     rounded(fallbackParts(game),s*.846,0,0,.35,.964,.23,.13,0x95542d);
     cylinder(game,s*.848,s*.18,.157,.11,.067,black).rotation.x=Math.PI/2;
@@ -486,11 +420,15 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     rounded(vault,0,i*.122,0,1.12,.105,.66,.04,i===2?trim:black);
     box(vault,.355,i*.122,.351,.151,.018,.019,i===2?gold:ice);
   }
-  const vaultTag=document.createElement('canvas');vaultTag.width=384;vaultTag.height=108;
-  const print=vaultTag.getContext('2d');print.fillStyle='#192330';print.fillRect(0,0,384,108);
-  print.fillStyle='#f4cf96';print.font='bold 49px monospace';print.fillText('DATA VAULT',36,55);
-  print.font='24px monospace';
-  print.fillText(document.querySelectorAll('#education [data-cert-src] img').length+' CERTIFICATES',40,92);
+  const vaultTag=document.createElement('canvas');vaultTag.width=600;vaultTag.height=209;
+  const print=vaultTag.getContext('2d');
+  print.fillStyle='#0b1928';print.fillRect(0,0,600,209);
+  print.fillStyle='#9bc7dd';print.font='26px monospace';
+  print.fillText('VLAD.OS   /   DATA VAULT',28,48);
+  print.fillStyle='#f4cf96';print.font='600 44px Arial';
+  print.fillText(document.querySelectorAll('#education [data-cert-src] img').length+' certificates',28,122);
+  print.fillStyle='#77dec9';print.fillRect(28,161,10,10);
+  print.font='23px monospace';print.fillText('ARCHIVE READY',55,176);
   surface(vault,0,.328,0,.94,.328,texture(vaultTag)).rotation.x=-Math.PI/2;
   shadow(-4.55,1.52,1.8,1.3);
   const hologram=device('profile',3.76,.105,-.09);
@@ -869,12 +807,11 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     });
     let obj=hit?.object;
     control=obj?.userData.control;
-    // Match the launcher bounds in the main display's 1024 × 460 artwork.
     if(obj?.userData.launcher){
-      const x=hit.uv.x*1024,y=(1-hit.uv.y)*460;
-      if(x>630&&x<980&&y>110&&y<186)control='typing';
-      const i=Math.floor((x-44)/318);
-      if(i>=0&&i<3&&y>210&&y<436&&x-44-i*318<294)control='featured-'+i;
+      const {x,y}=hit.uv;
+      const index=shortcuts.findIndex(([u,v,w,h])=>x>=u&&x<u+w&&1-y>=v&&1-y<v+h);
+      if(index===0)control='typing';
+      if(index>0)control='featured-'+(index-1);
     }
     while(obj&&obj.parent!==scene)obj=obj.parent;
     if(obj===deck&&!control)control='keyboard';
@@ -1144,10 +1081,11 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
       look.lerpVectors(fromAim,aim,ease);
       camera.fov=T.MathUtils.lerp(fromFov,workstation?workFov:60,ease);
       camera.up.lerpVectors(fromUp,up,ease).normalize();
-      const blend=T.MathUtils.smoothstep(progress,.63,.94);
+      // Keep the LCD lit behind the glass. Fade in once the camera is nearly
+      // normal to the panel so the curved and flat projections agree.
+      const blend=T.MathUtils.smootherstep(progress,screenView.frame ? .58 : .62,.99);
       screenElement.style.opacity=String(blend);
-      if(!screenView.frame)screenView.screen.material.opacity=.96*(1-blend);
-      screenElement.style.pointerEvents=progress>.8?'auto':'none';
+      screenElement.style.pointerEvents=progress>.85?'auto':'none';
     }else{
       camera.up.lerp(up.set(0,1,0),firstFrame?1:damp).normalize();
       camera.position.lerp(goal,firstFrame?1:damp);look.lerp(aim,firstFrame?1:damp);
@@ -1176,7 +1114,6 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
       workstation=includeKeys;
       if(screenView){
         if(screenView.frame)screenView.frame.visible=false;
-        else screenView.screen.material.opacity=.96;
       }
       hovered='';
       screenElement?.removeAttribute('style');

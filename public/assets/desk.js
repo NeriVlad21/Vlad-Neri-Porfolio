@@ -553,7 +553,7 @@ export function mountDesk(projects) {
         }).catch(()=>{if(active===key)content.innerHTML='<button class="play-original">Play 2048</button>';});
       }else{
         section=document.getElementById(key);
-        if(key==='contact')content.innerHTML='<div class="socials"><a href="https://github.com/NeriVlad21" target="_blank" rel="noopener">GitHub ↗</a> · <a href="https://www.linkedin.com/in/nerivlad21/" target="_blank" rel="noopener">LinkedIn ↗</a></div>';
+        if(key==='contact')content.innerHTML='<div class="phone-contact"><img src="./profile.jpg" alt="" width="48" height="48"><div><strong>Vlad Neri</strong><div class="socials"><a href="https://github.com/NeriVlad21" target="_blank" rel="noopener">GitHub ↗</a> · <a href="https://www.linkedin.com/in/nerivlad21/" target="_blank" rel="noopener">LinkedIn ↗</a></div></div></div>';
         if(key==='projects'){
           content.innerHTML='<div class="monitor-tools"><input type="search" aria-label="Search projects" placeholder="Search projects…"><button class="speed-start" data-go="typing">Flight Typing ↗</button></div><p role="status"></p>';
           const details=$('#project-modal');
@@ -667,7 +667,7 @@ export function mountDesk(projects) {
     root.classList.add('lite-fallback');
   }
   const watchdog=setTimeout(()=>offline('3D startup timed out'),10000);
-  import('./bridge.js?v=13').then(({bridge})=>{
+  import('./bridge.js?v=14').then(({bridge})=>{
     if(fallback)return;
     scene=bridge(canvas,prefs,(key,value)=>{
       if(key==='pad'||key==='release')return pad(value,key==='release');
@@ -683,7 +683,7 @@ export function mountDesk(projects) {
       if(active)return;
       tag.textContent=key?.startsWith('featured-')?projects.filter(p=>p.featured)[Number(key.slice(-1))]?.title:key==='keyboard'?'Keyboard · '+(monitorApp==='typing'?'Flight Typing':'Projects'):key==='typing'?'Flight Typing':key==='mango'?'VLD-01 · Chat or drag':stations[key]||({lights:'Cycle cabin lighting',jump:'Jump to next orbit',observe:'Panoramic view'})[key]||'';
       tag.style.left=Math.max(8,Math.min(innerWidth-202,x+16))+'px';tag.style.top=Math.max(8,y-45)+'px';
-    },offline,projects,gameNames,routes);
+    },offline,routes);
     clearTimeout(watchdog);
     if(!active)say(innerWidth<700?'Swipe to explore · Pinch to zoom':'Drag to look around  /  Select a device',3900);
   }).catch(offline);

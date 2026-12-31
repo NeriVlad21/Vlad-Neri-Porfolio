@@ -167,7 +167,7 @@ body.in-flight {overflow:hidden!important;background:#020710;color:#eaf8ff}
 }
 #bridge .on-screen .vault-card[hidden]{display:none}
 #bridge .on-screen .vault-preview-box{width:100%;height:auto;aspect-ratio:16/9;min-height:0}
-#bridge .on-screen .vault-card-body{padding:10px 4px 3px;gap:10px;flex:1}
+#bridge .on-screen .vault-card-body{padding:5px 4px 3px;gap:7px;flex:1}
 #bridge .on-screen :is(.vault-card-body h3,.modal-title){font:600 clamp(18px,1.75cqw,26px)/1.26 'Plus Jakarta Sans',Arial,sans-serif;letter-spacing:-.035em}
 #bridge .on-screen .vault-card-body p{font-size:14px;line-height:1.55}
 #bridge .on-screen .vault-card-body .vault-card-meta{font:12px/1.5 monospace;color:#ebc792}
@@ -186,10 +186,32 @@ body.in-flight {overflow:hidden!important;background:#020710;color:#eaf8ff}
   width:auto;height:auto;padding:12px 16px;font:600 14px Arial;margin-bottom:16px;
 }
 #bridge .on-screen .modal-preview-frame {max-width:690px;margin-inline:auto}
-#bridge .on-screen .stack-header-note{margin-bottom:10px}
-#bridge .on-screen .stack-marquee-set{gap:12px}
-#bridge .on-screen .stack-logo-btn{border:1px solid #ffffff20;background:#ffffff06;border-radius:9px;padding:12px}
+#bridge .on-screen #tech-stack .stack-header-split{display:block;margin:0 0 2.8cqw}
+#bridge .on-screen #tech-stack .editorial-heading{font:650 clamp(18px,2.9cqw,28px)/1.25 'Plus Jakarta Sans',Arial,sans-serif;letter-spacing:-.025em}
+#bridge .on-screen #tech-stack .stack-header-note{max-width:none;margin:8px 0 0;font-size:14px;line-height:1.5}
+#bridge .on-screen .stack-marquee-set{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:9px;width:100%;padding:0}
+#bridge .on-screen .stack-marquee-set[data-clone]{display:none}
+#bridge .on-screen .stack-logo-btn{border:1px solid #ffffff20;background:#ffffff06;border-radius:8px;padding:9px;font-size:13px;gap:7px;min-height:42px}
 #bridge .on-screen .stack-logo-btn[aria-pressed=true]{background:#23445a}
+#bridge .on-screen .portfolio-section[data-sector]::before,
+#bridge .on-screen .portfolio-section[data-sector]::after{content:none}
+@container (min-width:881px){
+ #bridge .on-screen[data-device=projects] .readout{
+   padding:1.15cqw 1.65cqw;display:grid;grid-template-columns:auto minmax(0,1fr);
+   align-content:start;align-items:center;gap:12px 2cqw
+ }
+ #bridge .on-screen #projects{display:contents}
+ #bridge .on-screen .monitor-tools{margin:0;gap:12px;grid-area:1/2}
+ #bridge .on-screen .monitor-tools :is(input[type=search],.speed-start){padding:7px 13px;font-size:14px;min-height:36px}
+ #bridge .on-screen #projects .section-header-split{margin:0;grid-area:1/1}
+ #bridge .on-screen #projects .filter-tab{padding:7px 13px;min-height:32px;font-size:13px}
+ #bridge .on-screen .vault-grid,#bridge .on-screen[data-device=projects] .readout>p{grid-column:1/-1;gap:1.15cqw}
+ #bridge .on-screen .vault-card{padding:9px;gap:4px;border-radius:9px}
+ #bridge .on-screen .vault-card-body{gap:5px;padding-block:4px 0}
+ #bridge .on-screen .vault-card-body h3{font-size:clamp(16px,1.48cqw,21px)}
+ #bridge .on-screen .vault-card-body p{font-size:13px;line-height:1.45}
+ #bridge .on-screen .vault-card-actions :is(a,button){font-size:13px;padding:4px 8px;min-height:30px}
+}
 @container (max-width: 880px){
  #bridge .on-screen .vault-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  #bridge .on-screen .case-study-grid{grid-template-columns:1fr}
@@ -227,13 +249,24 @@ body.in-flight {overflow:hidden!important;background:#020710;color:#eaf8ff}
 #bridge .on-screen .cred-mosaic-item{position:static;transform:none;width:100%;max-width:none;opacity:1}
 #bridge .on-screen .cred-mosaic-frame{aspect-ratio:1.44}
 #bridge .on-screen .reels-header{margin:0 0 12px}
-#bridge .on-screen .reels-strip{margin-bottom:28px}
-#bridge .on-screen .reel-item{flex:0 0 clamp(140px,22cqw,238px)}
+#bridge .on-screen .reels-strip{margin-bottom:clamp(28px,8cqh,52px)}
+#bridge .on-screen .reel-item{flex:0 0 clamp(128px,21.4cqw,228px)}
+#bridge .on-screen .reels-header-copy h3{font-size:clamp(18px,2.4cqw,23px)}
+#bridge .on-screen .reels-header-copy p{font-size:13px}
+#bridge .on-screen .reel-play-badge{width:34px;height:34px;font-size:13px}
+#bridge .on-screen .readout #experience{padding-block:0}
 #bridge .on-screen .socials{display:flex;justify-content:center;align-items:center;gap:10px}
 #bridge .on-screen #contact{display:block;padding:0;background:none;border:none}
 #bridge .on-screen #contact :is(.contact-center-head,.contact-form-card){width:100%;padding:10px 0;border:0;background:none;box-shadow:none}
 #bridge .on-screen #contact :is(.contact-meta-sep,.contact-terminal-bar,.contact-terminal-intro,.contact-center-sub){display:none}
-#bridge .on-screen #contact .contact-editorial-headline{font-size:24px}
+#bridge .on-screen #contact .contact-editorial-headline{font-size:clamp(18px,5.6cqw,22px);line-height:1.2;margin-block:6px 12px}
+#bridge .on-screen #contact .contact-center-head{display:flex;flex-direction:column;gap:3px}
+#bridge .on-screen #contact .contact-inline-meta{margin-block:6px;font-size:14px}
+#bridge .on-screen #contact .contact-availability-row{margin-block:6px}
+#bridge .phone-contact{display:flex;align-items:center;gap:12px;border-bottom:1px solid #8ddcff29;padding-bottom:10px}
+#bridge .phone-contact img{border-radius:50%;object-fit:cover;border:1px solid #a0dafa87}
+#bridge .phone-contact strong{display:block;font-size:17px}
+#bridge .phone-contact .socials{justify-content:flex-start;font-size:12px}
 #bridge .on-screen #contact :is(.contact-inline-meta,.contact-availability-row){display:flex;flex-direction:column;align-items:start;gap:6px;flex-wrap:wrap}
 #bridge .on-screen #contact :is(.form-row-2,.form-actions-row){grid-template-columns:1fr;display:grid}
 #bridge .on-screen #contact :is(input,textarea){font-size:16px}
@@ -304,7 +337,7 @@ body.in-flight {overflow:hidden!important;background:#020710;color:#eaf8ff}
 #bridge .conversation .dialogue p{line-height:1.55;border-radius:2px 10px 10px 2px}
 #bridge .conversation .crew-link small{font-size:clamp(10px,1.8cqw,12px);letter-spacing:.12em}
 #bridge .on-screen[data-device=contact] .socials{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-#bridge .on-screen[data-device=contact] .socials a{margin:0;padding:10px 12px}
+#bridge .on-screen[data-device=contact] .socials a{margin:0;padding:6px 0;min-height:32px;font-size:13px}
 #bridge .on-screen :is(button,input,select,textarea):focus-visible{outline:2px solid #93edff;outline-offset:1px}
 #bridge .on-screen .readout{touch-action:pan-y;scrollbar-width:thin}
 #bridge .on-screen[data-device=games] .readout{touch-action:auto}
