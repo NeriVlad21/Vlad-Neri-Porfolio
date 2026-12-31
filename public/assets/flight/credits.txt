@@ -10,3 +10,7 @@ are illustrative.
 
 Veil nebula background generated for this project with OpenAI image generation.
 Spacecraft, instrument and crew models authored for VLAD.OS in Three.js.
+
+hardware.glb is an original VLAD.OS asset, including baked vertex occlusion.
+Rebuild with node scripts/build-hardware.mjs. The bundled GLTFLoader is
+from the installed Three.js release. See assets/vendor/three/LICENSE.

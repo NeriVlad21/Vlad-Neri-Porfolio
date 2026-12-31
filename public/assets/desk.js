@@ -1,4 +1,4 @@
-import {interpret} from './crew.js?v=11';
+import {interpret} from './crew.js?v=12';
 import {courses} from './orbit.js?v=11';
 import {fetchWorkerTurn} from './mascot.js';
 
@@ -126,14 +126,8 @@ export function mountDesk(projects) {
     field=e.target;
   });
   function typeKey(key){
-    if(key==='observe')return observe(!observing);
-    if(key?.startsWith('featured-')){
-      request.project=projects.filter(p=>p.featured)[Number(key.slice(-1))];
-      key='projects';
-    }
-    if(key==='lights'){open('lights');return;}
     scene?.press(key);
-
+    if(key==='lights'){open('lights');return;}
     if(key==='Shift'){shift=!shift;return;}
     if(!field?.isConnected||field.readOnly||panel.querySelector('#project-modal:not([hidden])'))return;
     if(!matchMedia('(pointer: coarse)').matches)field.focus({preventScroll:true});
@@ -428,8 +422,11 @@ export function mountDesk(projects) {
       const prior=topics[key];
       if(requested)topics[key]=requested;
       if(prior?.id&&!requested&&/repo|github|link|demo/.test(q))return prior.liveUrl||prior.repoUrl||'Say “open it” for the project details.';
-      const p=requested||(prior?.id&&/it\b|that|more|role|stack|built|technolog|language|when|used|tools|details|how/.test(q)?prior:null);
+      const p=requested||(prior?.id&&/it\b|that|more|role|stack|built|technolog|language|when|used|tools|details|how|why|challenge|problem|solve|approach|highlight|architecture/.test(q)?prior:null);
       if(p){
+        if(/challenge|problem|why|solve/.test(q))return p.caseStudy?.problem||p.summary;
+        if(/approach|how (did|does|was)|architecture/.test(q))return p.caseStudy?.approach||p.summary;
+        if(/highlight|detail|more/.test(q))return p.highlights?.filter(x=>!x.includes('[ADD')).slice(0,2).join(' ')||p.summary;
         if(/stack|technolog|language|used|tool/.test(q))return p.title+' uses '+p.stack.join(', ')+'.';
         if(/role|when|year|contribution/.test(q))return p.title+' · '+p.year+' · '+p.role;
         return p.title+' — '+(requested?p.subtitle:p.summary)+'. Ask about the stack or Vlad’s role.';
@@ -669,7 +666,7 @@ export function mountDesk(projects) {
     root.classList.add('lite-fallback');
   }
   const watchdog=setTimeout(()=>offline('3D startup timed out'),10000);
-  import('./bridge.js?v=11').then(({bridge})=>{
+  import('./bridge.js?v=12').then(({bridge})=>{
     if(fallback)return;
     scene=bridge(canvas,prefs,(key,value)=>{
       if(key==='pad'||key==='release')return pad(value,key==='release');

@@ -78,6 +78,11 @@ export function interpret(q,m,{key,stations,routes,scene,prefs,apps,projects,ord
     scene.command(who,'at:'+target);m.unit=who;
     return stations[who]+' moving to '+(target==='settings'?'the keyboard':stations[target])+'.';
   }
+  if(scene&&/where (is|did)|locate/.test(q)&&/pixel|mango|vld/.test(q)){
+    const place=scene.locate(who);
+    return stations[who]+' is '+(place.startsWith('at:')?'by '+(place==='at:settings'?'the keyboard':stations[place.slice(3)]):
+      ({manual:'at the spot you picked',left:'on the port side',right:'on the starboard side',patrol:'on patrol',dock:'at the charging dock'})[place])+'.';
+  }
   const intent=gestures.find(([test])=>test.test(q))?.[1];
   if(intent&&!/open|show|play|launch|right now|all right|right\?/.test(q)){
     m.unit=who;
@@ -93,9 +98,13 @@ export function interpret(q,m,{key,stations,routes,scene,prefs,apps,projects,ord
     m.cursor=n;
     return answer((/open|launch|show/.test(q)?'open ':'tell me about ')+chosen.title);
   }
-  if(/recommend|suggest|which projects|showcase|featured|portfolio tour|best work|list (the |your |his )?projects|^projects?$/.test(q)&&!projects.some(p=>q.includes(p.title.toLowerCase()))){
-    const term=projects.flatMap(p=>p.stack).find(t=>t.length>2&&q.includes(t.toLowerCase()));
-    m.list=projects.filter(p=>term?p.stack.includes(term):p.featured);
+  const term=projects.flatMap(p=>p.stack).filter(t=>t.length>2&&q.includes(t.toLowerCase())).sort((a,b)=>b.length-a.length)[0];
+  const shortlist=/recommend|suggest|which projects|showcase|featured|portfolio tour|best work|list (the |your |his )?projects|^projects?$/.test(q);
+  if((shortlist||(term&&/projects?|built with|uses?/.test(q)))&&!projects.some(p=>q.includes(p.title.toLowerCase()))){
+    const interest=/machine learning|\bai\b/.test(q)?/tensorflow|python|mediapipe/i:
+      /android|mobile/.test(q)?/kotlin|android|flutter/i:/web/.test(q)?/html|react|javascript/i:null;
+    m.list=projects.filter(p=>term?p.stack.includes(term):interest?p.stack.some(t=>interest.test(t)):p.featured);
+    if(!m.list.length)return 'I couldn’t find that stack in the project archive. Try Python or React.';
     m.cursor=0;m.proposal='open first';
     return (mango?'I’d start with ':'Top match · ')+m.list.map(p=>p.title).join(' · ')+'. Open the first one?';
   }

@@ -53,22 +53,22 @@ export function glassPanel(w,h){
 }
 
 export function chassis(p,w,h,{mesh,box,rounded,batch,black,trim,steel,bezel,gold,ice}){
-  const radius=h/2+.089;
+  const radius=h/2+.061;
   // Die-cast magnesium back, recessed seal, and polished perimeter.
   const section=(width,height,front,rear,bevel)=>loft(80,u=>{
     const x=(u-.5)*width,z=curve(w,x);
     const edge=T.MathUtils.smoothstep(Math.abs(x),width*.5-.085,width*.5);
-    const a=height-.06*edge,b=bevel;
-    const f=z+front-edge*b,r=z+rear+edge*b;
+    const a=height-Math.min(.06,height*.12)*edge,b=bevel;
+    const f=z+front-edge*b*.5,r=z+rear+edge*b*.5;
     return [[x,-a+b,f],[x,a-b,f],[x,a,f-b],[x,a,r+b],[x,a-b,r],
       [x,-a+b,r],[x,-a,r+b],[x,-a,f-b]];
   });
-  mesh(p,section(w+.185,radius,.061,-.167,.038),bezel,0,0,0);
-  mesh(p,section(w+.131,radius-.023,.102,.046,.014),black,0,0,0);
+  mesh(p,section(w+.125,radius,.061,-.117,.023),bezel,0,0,0);
+  mesh(p,section(w+.082,radius-.015,.102,.046,.01),black,0,0,0);
   for(const s of [-1,1]){
-    rounded(p,s*(w/2+.066),0,curve(w,w/2+.066)-.049,.038,h-.01,.147,.016,trim);
-    const y=s*(h/2+.074);
-    mesh(p,section(w-.13,.006,.071,.052,.003),s<0?ice:steel,0,y,0);
+    rounded(p,s*(w/2+.039),0,curve(w,w/2+.039)-.021,.019,h-.03,.105,.009,trim);
+    const y=s*(h/2+.051);
+    mesh(p,section(w-.13,.0035,.071,.052,.002),s<0?ice:steel,0,y,0);
     const x=s*(w/2-.38);
     const holes=Array.from({length:18},(_,i)=>{
       const a=x+(i-8.5)*.027;
@@ -76,13 +76,26 @@ export function chassis(p,w,h,{mesh,box,rounded,batch,black,trim,steel,bezel,gol
     });
     batch(p,holes,trim);
   }
-  // Spring-loaded hinge and twin articulated legs.
-  for(const s of [-1,1]){
-    const bottom=-p.position.y+.21;
-    const length=-radius-bottom+.29;
-    rounded(p,s*.21,bottom+length*.5,-.1,.129,length,.152,.049,bezel).rotation.z=s*.28;
-    rounded(p,s*.374,bottom-.044,0,.26,.69,.056,.08,black).rotation.x=-Math.PI/2;
-    box(p,s*.374,bottom-.042,.343,.142,.016,.023,gold);
+  // Slotted die-cast spine, flared feet and isolating rubber pads.
+  const base=-p.position.y+.106,top=-h/2+.155;
+  const spine=new T.Shape();
+  spine.moveTo(-.214,base);spine.lineTo(-.148,top);spine.lineTo(.148,top);
+  spine.lineTo(.214,base);spine.closePath();
+  const slot=new T.Path(),cy=(top+base)/2;
+  slot.absellipse(0,cy,.073,(top-base)*.31,0,Math.PI*2,true);
+  spine.holes.push(slot);
+  const cast=new T.ExtrudeGeometry(spine,{depth:.108,bevelThickness:.015,bevelSize:.014,bevelSegments:3,curveSegments:10});
+  mesh(p,cast,bezel,0,0,-.163);
+  for(const side of [-1,1]){
+    const foot=loft(18,u=>{
+      const x=side*(.008+u*w*.206),z=-.08+u*.49;
+      const y=base-.008-.041*u,f=.124-.056*u;
+      const contour=[[-f,0],[-f+.017,.016],[f-.017,.016],[f,0],[f,-.028],[f-.016,-.042],[-f,-.042]];
+      if(side>0)contour.reverse();
+      return contour.map(([dz,dy])=>[x,y+dy,z+dz]);
+    });
+    mesh(p,foot,bezel,0,0,0);
+    box(p,side*(w*.206-.049),base-.096,.381,.122,.022,.104,black);
   }
 }
 
