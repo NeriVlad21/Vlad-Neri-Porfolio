@@ -1,6 +1,7 @@
 import {MEDIA_SHOWCASE,TECH_STACK_NODES} from './portfolio-logic.js';
 import * as T from './vendor/three/three.module.js';
-import {sky} from './orbit.js?v=pilot';
+import {universe,courses} from './orbit.js?v=11';
+import {chassis,curve,finish,glassPanel,outfit} from './fabrication.js?v=11';
 
 export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,routes){
   const renderer=new T.WebGLRenderer({canvas,antialias:prefs.graphics!=='Lite',powerPreference:'high-performance'});
@@ -11,7 +12,7 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
   const luminous=color=>new T.MeshBasicMaterial({color});
   const ice=luminous(0x98dded), white=luminous(0xe9feff), gold=luminous(0xffad45);
   const steel=0x717982, black=0x10151b, shell=0x2c3641, orange=0xd77a27;
-  const bezel=new T.MeshStandardMaterial({color:0x475460,metalness:.83,roughness:.23});
+  const bezel=finish('titanium',[2,1],0x82909b,.44,.003);
   function put(parent,o,x,y,z){
     parent.add(o);o.position.set(x,y,z);return o;
   }
@@ -66,11 +67,12 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     return mesh(p,new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}),x,y,z);
   }
   // Panoramic viewport and flight paths
-  const windowArt=surface(scene,0,-3.6,-19,52,29.25,texture(sky(prefs.route)));
+  const cosmos=universe();
+  scene.add(cosmos.root);
   const stars=new T.BufferGeometry();
   const starPos=Float32Array.from({length:2700},(_,i)=>i%3===2?-4-Math.random()*12:(Math.random()-.5)*36);
   stars.setAttribute('position',new T.BufferAttribute(starPos,3));
-  const dust=new T.Points(stars,new T.PointsMaterial({size:.026,color:0xe2f9ff}));
+  const dust=new T.Points(stars,new T.PointsMaterial({size:.019,color:0xe2f9ff,transparent:true,opacity:.59,depthWrite:false}));
   scene.add(dust);
   const streaks=new T.BufferGeometry(),paths=[];
   for(let i=0;i<520;i++){
@@ -80,15 +82,27 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
   }
   streaks.setAttribute('position',new T.Float32BufferAttribute(paths,3));
   const warpField=put(scene,new T.LineSegments(streaks,new T.LineBasicMaterial({color:0x98edff,transparent:true})),0,2,-8);
+  // Displace each outcrop along its surface normal before computing facet lighting.
   const rocks=[];
-  for(let i=0;i<17;i++){
-    const stone=mesh(scene,new T.IcosahedronGeometry(.015+(i%5)*.018,1),0x615d5c,-13+i*1.6,3.3+Math.sin(i*23)*2,-7-i%4);
-    stone.scale.y=.65;stone.rotation.z=i;rocks.push(stone);
+  function loadBelt(){
+    const ore=new T.MeshStandardMaterial({color:0x776662,roughness:.93,
+      bumpMap:new T.TextureLoader().load('./assets/flight/moon.jpg'),bumpScale:.045});
+    for(let i=0;i<44;i++){
+      const geo=new T.IcosahedronGeometry(1,3),points=geo.attributes.position;
+      for(let j=0;j<points.count;j++){
+        const x=points.getX(j),y=points.getY(j),z=points.getZ(j);
+        const r=1+.14*Math.cos(5*x+i)*Math.sin(6*z-4*y)+.09*Math.sin(15*(x+y-z));
+        points.setXYZ(j,x*r,y*r*.79,z*r*.86);
+      }
+      geo.computeVertexNormals();
+      const stone=mesh(scene,geo,ore,0,3.3+Math.sin(i*23)*3,-7-i%10);
+      stone.rotation.z=i;rocks.push(stone);
+    }
   }
   // Off-axis window glints sit on a separate depth plane from the sky.
-  const glazing=new T.MeshPhysicalMaterial({color:0x8097a9,transparent:true,opacity:.052,
+  const glazing=new T.MeshPhysicalMaterial({color:0x8097a9,transparent:true,opacity:.024,
     roughness:.14,metalness:.51,depthWrite:false});
-  mesh(scene,new T.PlaneGeometry(13.1,5.2),glazing,0,2.91,-4.69);
+  mesh(scene,new T.PlaneGeometry(16.2,6.1),glazing,0,3.23,-4.69);
   const ambient=new T.HemisphereLight(0xcbe9ff,0x595675,1.75);
   scene.add(ambient);
   const sun=put(scene,new T.DirectionalLight(0xffdfb8,2.8),-5,7,-4);
@@ -120,6 +134,7 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     return texture(c);
   }
   const falloff=glowMap();
+  const flash=halo(scene,0,3.6,-5.6,34,18,0x93d9ff,0);
   function halo(parent,x,y,z,w,h,color,opacity){
     const sprite=put(parent,new T.Sprite(new T.SpriteMaterial({map:falloff,color,transparent:true,opacity,blending:T.AdditiveBlending,depthWrite:false})),x,y,z);
     sprite.scale.set(w,h,1);sprite.raycast=()=>{};
@@ -141,23 +156,24 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     const geo=new T.ExtrudeGeometry(s,{depth,bevelThickness:.012,bevelSize:.009,bevelSegments:2,curveSegments:10});
     return mesh(parent,geo,mat,0,0,z);
   }
-  const windowFrame=put(scene,new T.Group(),0,2.91,-4.35);
+  const windowFrame=put(scene,new T.Group(),0,3.37,-4.35);
+  windowFrame.scale.set(1.22,1.24,1);
   frameRing(windowFrame,14.65,6.64,1.88,.83,0,.48,shell);
   frameRing(windowFrame,13.19,5.21,1.19,.13,.19,.32,titanium);
   frameRing(windowFrame,12.94,4.97,1.06,.20,-.15,.51,black);
   frameRing(windowFrame,12.55,4.59,.87,.038,-.2,.35,trim);
   frameRing(windowFrame,13.38,5.4,1.28,.042,.492,.02,warm);
-  box(scene,0,6.36,0,34,1.45,18,shell);
+  box(scene,0,7.52,0,34,1.45,18,shell);
   box(scene,0,-.8,-4,25,2.6,1.3,black);
   for(const side of [-1,1]){
-    const wing=put(scene,new T.Group(),side*8.55,2.9,-2.24);
-    wing.rotation.y=-side*.82;
+    const wing=put(scene,new T.Group(),side*9.95,3.37,-2.24);
+    wing.rotation.y=-side*.82;wing.scale.y=1.24;
     frameRing(wing,5.9,6.7,1.1,.93,0,.38,shell);
     frameRing(wing,4.14,4.98,.5,.11,.14,.28,steel);
     frameRing(wing,3.95,4.76,.41,.13,-.13,.35,black);
     box(wing,side*4,0,0,2.7,8,1.5,black);
-    const pillar=put(scene,new T.Group(),side*6.76,2.9,-3.42);
-    pillar.rotation.z=side*.084;pillar.rotation.y=-side*.42;
+    const pillar=put(scene,new T.Group(),side*8.16,3.37,-3.42);
+    pillar.scale.y=1.22;pillar.rotation.z=side*.084;pillar.rotation.y=-side*.42;
     rounded(pillar,0,0,0,1.08,6.4,.9,.22,trim);
     rounded(pillar,0,0,.46,.85,5.98,.13,.15,black);
     rounded(pillar,0,.5,.54,.63,2.9,.12,.14,shell);
@@ -169,32 +185,31 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
       for(const offset of [-.21,.21])ball(pillar,offset,j*2.27,.61,.05,black);
     }
     box(pillar,0,.32,.62,.33,.04,.026,gold);
+    const bus=put(pillar,new T.Group(),0,-.92,.626);
+    rounded(bus,0,0,0,.377,1.33,.056,.056,bezel);
+    rounded(bus,0,.133,.049,.29,.879,.036,.062,black);
+    batch(bus,Array.from({length:11},(_,j)=>[0,.47-j*.051,.088,.223,.015,.012]),trim);
+    for(const offset of [-.095,.095]){
+      cylinder(bus,offset,-.443,.092,.052,.037,black).rotation.x=Math.PI/2;
+      cylinder(bus,offset,-.443,.112,.032,.01,steel).rotation.x=Math.PI/2;
+    }
+    halo(bus,0,-.19,.115,.68,.3,0x7dc9ff,.21);
+    box(bus,0,-.19,.09,.16,.033,.018,ice);
     for(let j=0;j<6;j++)box(pillar,(j-2.5)*.065,.18,.62,.034,.065,.03,j<4?ice:steel);
-    const sill=put(scene,new T.Group(),side*6.43,.085,-.4);
-    sill.rotation.y=-side*.13;
-    rounded(sill,0,.01,0,.73,4.7,.27,.16,shell).rotation.x=-Math.PI/2;
-    box(sill,0,.163,0,.48,.04,3.95,black);
-    batch(sill,Array.from({length:26},(_,j)=>[0,.19,j*.14-1.78,.4,.032,.066]),trim);
-    box(sill,side*.32,.169,0,.019,.018,3.95,warm);
+    for(const offset of [-.29,.29]){
+      cylinder(pillar,offset,-1.16,.573,.032,1.69,bezel);
+      cylinder(pillar,offset,-1.52,.573,.059,1.02,black);
+    }
     for(let i=0;i<3;i++){
-      box(scene,side*(1.9+i*2.9),5.56,1,.09,.18,11,black);
+      box(scene,side*(1.9+i*2.9),6.74,1,.09,.18,11,black);
     }
   }
   // The overhead circular light well is visible from below and when looking up.
   for(const [r,y,material] of [[5.3,5.49,black],[5.13,5.43,trim],[4.87,5.39,black],[4.62,5.37,warm],[4.55,5.345,shell],[4.24,5.31,black],[4.14,5.29,steel]]){
-    cylinder(scene,0,y,1.68,r,.094,material);
+    cylinder(scene,0,y+1.16,1.68,r,.094,material);
   }
   // Fine brushed texture and recessed work surface.
-  const grain=document.createElement('canvas');grain.width=1024;grain.height=512;
-  const brush=grain.getContext('2d');
-  brush.fillStyle='#343a42';brush.fillRect(0,0,1024,512);
-  for(let i=0;i<18000;i++){
-    brush.fillStyle=i%2?'#ffffff09':'#0000002a';
-    brush.fillRect(Math.random()*1100-76,Math.random()*512,Math.random()*80,.58);
-  }
-  const brushed=texture(grain);
-  const alloy=new T.MeshStandardMaterial({map:brushed,bumpMap:brushed,bumpScale:.006,metalness:.72,roughness:.38});
-  bezel.bumpMap=brushed;bezel.bumpScale=.003;
+  const alloy=finish('titanium',[4,2],0x46505d,.59,.009);
   box(scene,0,-2.54,1,32,4.96,11,black);
   const top=mesh(scene,new T.PlaneGeometry(20,10),alloy,0,0,1);
   top.rotation.x=-Math.PI/2;
@@ -205,8 +220,7 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     box(scene,s*2.72,.02,4.72,5.4,.03,.014,steel);
   }
   // A stitched non-metallic inset separates the work mat from the alloy desk.
-  const mat=new T.MeshStandardMaterial({color:0x141d27,metalness:.08,roughness:.78,
-    bumpMap:alloy.map,bumpScale:.003});
+  const mat=finish('twill',[.72,.72],0x19222d,.87,.004);
   rounded(scene,0,.039,2.76,8.81,2.86,.012,.35,mat).rotation.x=-Math.PI/2;
   batch(scene,Array.from({length:144},(_,i)=>[-3.99+i*.056,.064,4.13,.033,.004,.009]),0x425059);
   // Braided power runs follow the tabletop behind the instruments.
@@ -239,7 +253,9 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     g.scale(density,density);
     g.imageSmoothingQuality='high';
     const bg=g.createLinearGradient(0,0,980,c.height/density);
-    bg.addColorStop(0,'#172e3d');bg.addColorStop(.47,'#0d1a29');bg.addColorStop(1,'#050c17');
+    bg.addColorStop(0,accent+'4a');
+    bg.addColorStop(.57,'#0a1624');bg.addColorStop(1,'#030711');
+    g.fillStyle='#07121b';g.fillRect(0,0,1024,c.height/density);
     g.fillStyle=bg;g.fillRect(0,0,c.width,c.height);
     function text(s,x,y,size,color='#f0f9ff',weight=500,width=1024){
       g.fillStyle=color;g.font=weight+' '+size+'px Arial';g.fillText(s,x,y,width);
@@ -248,47 +264,47 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     text('●',937,58,24,accent);
     g.fillStyle='#90d9ff44';g.fillRect(42,90,940,2);
     draw(g,text,map,c.height/density);
-    const screen=surface(p,0,0,.111,w,h,map);
+    const glass=monitor?glassPanel(w,h):new T.PlaneGeometry(w,h);
+    const screen=mesh(p,glass,new T.MeshBasicMaterial({map}),0,0,.111);
     screen.material.transparent=true;screen.material.opacity=.96;
-    const cover=mesh(p,new T.PlaneGeometry(w,h),displayGlass,0,0,.114);
+    const cover=mesh(p,glass,displayGlass,0,0,.114);
     cover.renderOrder=1;
     if(p.name==='projects')cover.userData.launcher=true;
     if(monitor)monitors.push(p);
-    screens.set(p.parent===scene?p:p.parent,{screen,w,h});
+    // The DOM uses the chord joining the four physical screen corners.
+    const plane=monitor?put(p,new T.Object3D(),0,0,.111+curve(w,w/2)):screen;
+    screens.set(p.parent===scene?p:p.parent,{screen,plane,w,h});
   }
   function monitor(id,x,y,z,w,h,angle){
     const p=device(id,x,y,z,angle);
     shadow(x,z,2.8,1.62);
     shadow(x,z,2.12,1.15);
     rounded(p,0,-y+.112,0,1.53,.84,.086,.16,trim).rotation.x=-Math.PI/2;
-    rounded(p,0,-y+.52,-.09,.38,.92,.18,.07,steel);
-    rounded(p,0,0,-.048,w+.172,h+.192,.204,.098,bezel);
-    rounded(p,0,0,.058,w+.131,h+.15,.05,.08,black);
-    box(p,0,-h/2-.044,.105,.25,.009,.02,steel);
-    ball(p,w/2-.1,-h/2-.043,.104,.011,ice);
-    const led=halo(p,w/2-.1,-h/2-.043,.122,.29,.14,0x6adfff,.18);
-    p.userData.led=led;
-    batch(p,Array.from({length:15},(_,i)=>[-w/2+.12+i*.032,-h/2-.045,.103,.015,.017,.008]),trim);
+    chassis(p,w,h,{mesh,box,rounded,batch,black,trim,steel,bezel,gold,ice});
+    box(p,0,-h/2-.041,.105,.25,.009,.02,steel);
+    const edge=curve(w,w/2-.1);
+    ball(p,w/2-.1,-h/2-.043,.104+edge,.011,ice);
+    p.userData.led=halo(p,w/2-.1,-h/2-.043,.122+edge,.29,.14,0x6adfff,.18);
     return p;
   }
-  const main=monitor('projects',0,1.72,-.58,4.32,2.32,0);
-  display(main,4.32,2.32,'Work archive','#9bc7dd',(g,text,map)=>{
-    text('Projects',42,189,80,'#f6f6f5',600);
-    g.fillStyle='#263e50';g.beginPath();g.roundRect(630,118,350,88,20);g.fill();
-    text('Flight Typing  ↗',673,176,38,'#ffcf94',600);
+  const main=monitor('projects',0,1.68,-.62,4.85,2.18,0);
+  display(main,4.85,2.18,'Featured work','#9bc7dd',(g,text,map)=>{
+    text('Projects',42,178,72,'#f6f6f5',600);
+    g.fillStyle='#263e50';g.beginPath();g.roundRect(630,110,350,76,14);g.fill();
+    text('Flight Typing  ↗',673,161,38,'#ffcf94',600);
     projects.filter(p=>p.featured).slice(0,3).forEach((project,i)=>{
       const img=new Image(),x=44+i*318;
       img.onload=()=>{
-        g.save();g.beginPath();g.roundRect(x,235,294,166,12);g.clip();
-        g.drawImage(img,x,235,294,166);g.restore();
+        g.save();g.beginPath();g.roundRect(x,210,294,160,12);g.clip();
+        g.drawImage(img,x,210,294,160);g.restore();
         g.strokeStyle='#ecf7ff3d';g.lineWidth=2;g.stroke();map.needsUpdate=true;
       };
       img.src=project.previewImg;
-      text(project.title,x,458,31,'#fff',600,296);
-      text(project.categoryLabel.toUpperCase(),x,501,21,'#9ac0d0');
+      text(project.title,x,423,30,'#fff',600,296);
+
     });
   });
-  const skills=monitor('tech-stack',-3.85,1.47,.02,2.59,1.8,.43);
+  const skills=monitor('tech-stack',-3.94,1.5,.16,2.59,1.8,.48);
   display(skills,2.59,1.8,'Systems','#abcdda',(g,text)=>{
     text('Tech stack',44,212,91,'#f1f6fa',600);
     TECH_STACK_NODES.filter(n=>['Python','React','MySQL','Kotlin'].includes(n.name)).forEach(({name:line},i)=>{
@@ -362,12 +378,12 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     const aspect=camera.aspect;
     const tall=T.MathUtils.smoothstep(1.15-aspect,0,.55);
     workEye.set(0,3.8+tall*1.55,10.5+tall*1.5);
-    const top=Math.atan2(workEye.y-main.position.y-1.26,workEye.z-main.position.z-.111);
+    const top=Math.atan2(workEye.y-main.position.y-1.2,workEye.z-main.position.z-.431);
     const bottom=Math.atan2(workEye.y-deck.position.y,workEye.z-deck.position.z-.71);
     const pitch=(top+bottom)/2;
     workTarget.set(0,workEye.y-Math.tan(pitch)*workEye.z,0);
     const reach=(z,y)=>(workEye.z-z)*Math.cos(pitch)+(workEye.y-y)*Math.sin(pitch);
-    const halfWidth=Math.max(2.31/reach(main.position.z+.111,main.position.y+1.26),
+    const halfWidth=Math.max(2.59/reach(main.position.z+.431,main.position.y+1.26),
       1.8/reach(deck.position.z+.71,deck.position.y+.18));
     const tangent=Math.max(Math.tan((bottom-top)*.58),halfWidth/aspect);
     workFov=2*T.MathUtils.radToDeg(Math.atan(tangent));
@@ -456,8 +472,8 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
       const x=s*.85+.092*Math.sin(j*Math.PI/2), y=-s*.17+.092*Math.cos(j*Math.PI/2);
       const button=s<0?box(game,x,y,.166,j%2?.092:.07,j%2?.07:.092,.058,black):
         ball(game,x,y,.153,.046,[trim,0xb44230,0x387780,black][j]);
-      button.userData.action=(s<0?['ArrowUp','ArrowRight','ArrowDown','ArrowLeft']:['Restart','Back','Confirm','Confirm'])[j];
-      if(s>0)legend(button,['↻','B','A','A'][j]);
+      button.userData.action=(s<0?['ArrowUp','ArrowRight','ArrowDown','ArrowLeft']:['Restart','Back','Confirm','Pause'])[j];
+      if(s>0)legend(button,['↻','B','A','Ⅱ'][j]);
       button.userData.rest=button.position.z;
       pads.push(button);
     }
@@ -555,10 +571,10 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     ring(p,0,.099,0,r*.68,.009,ice).rotation.x=Math.PI/2;
     box(p,0,.011,r,.11,.017,.009,gold);
   }
-  const base=device('base',-2.49,.13,1.53,.28);
+  const base=device('base',-2.91,.13,1.53,.28);
   base.name='mango';
-  const mango=device('mango',-2.49,.13,1.53,.28);
-  shadow(-2.49,1.53,1.95,1.5);dock(base,.56);
+  const mango=device('mango',-2.91,.13,1.53,.28);
+  shadow(-2.91,1.53,1.95,1.5);dock(base,.56);
   const head=put(mango,new T.Group(),0,.94,0);
   ball(head,0,0,0,.439,enamel).scale.set(1.12,.89,.85);
   mesh(head,new T.SphereGeometry(.446,48,20,0,Math.PI*2,0,1.14),orange,0,0,0).scale.set(1.12,.89,.85);
@@ -640,9 +656,24 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     const unit=devices[id];
     if(!pilots.includes(unit))return;
     if(['dock','patrol','left','right'].includes(action))unit.userData.mode=action;
+    if(action.startsWith('at:')){
+      const station=devices[action.slice(3)];
+      if(!station)return;
+      const point=station.position.clone();
+      point.z+=station===main?1.92:.63;
+      point.y=unit===drone?Math.max(1.42,point.y+1.6):.59;
+      if(station===hologram)point.x-=1.14;
+      if(station===deck){
+        point.x=unit===drone?1.89:-2.12;
+        point.y=unit===drone?.96:.31;
+        point.z=2.26;
+      }
+      unit.userData.point=point;
+      unit.userData.mode='manual';
+    }
     unit.userData.emotion=action;
     unit.userData.until=time+2.65;
-    if(unit===mango)wave=time+2.4;
+    if(unit===mango)wave=action==='listen'?0:time+2.4;
   }
   const destination=new V();
   function pilot(unit,t,dt,motion){
@@ -654,22 +685,24 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     else if(isDrone){
       destination.set(side?side*3.74:4.88*Math.cos(t*.18),3.42+.11*Math.sin(t*2),.85+.36*Math.sin(t*.29));
     }else{
-      destination.set(side?side*1.75:-2.49+.55*Math.sin(t*.43),.25+.05*Math.sin(t*2),side?1.82:1.53+.28*Math.sin(t*.55));
+      destination.set(side?side*1.75:-2.91+.29*Math.sin(t*.43),.25+.05*Math.sin(t*2),side?1.82:1.53+.28*Math.sin(t*.55));
     }
-    const directed=['left','right','dock'].includes(mode);
+    const directed=mode!=='patrol';
     if(mode==='manual')destination.copy(data.point);
     const frozen=(focus===unit&&!directed)||hovered===unit.name||(focus&&focus!==unit&&isDrone&&!docked);
-    if(!frozen||mode==='manual'){
+    if(!frozen||directed){
       // Lift above the console while crossing the desk.
       if(!isDrone&&Math.abs(unit.position.x-destination.x)>.54)destination.y+=.56;
       if(isDrone&&docked&&Math.abs(unit.position.x-home.position.x)>.38)destination.y=3.44;
-      if(isDrone&&!docked&&unit.position.y<3.08)destination.x=home.position.x;
+      if(isDrone&&!docked&&mode!=='manual'&&unit.position.y<3.08)destination.x=home.position.x;
       unit.position.lerp(destination,motion?1-Math.exp(-dt*1.8):1);
     }
     data.shade.position.set(unit.position.x,.072,unit.position.z);
     data.shade.material.opacity=Math.min(.85,.43/unit.position.y);
-    return motion&&t<data.until?data.emotion:'';
+    return motion&&t<data.until?data.emotion||'':'';
   }
+  const mechanics=outfit({scene,put,mesh,rounded,box,ring,batch,cylinder,halo,texture,surface,
+    black,trim,steel,bezel,gold,ice,warm,nav,deck,hologram,head,rotors,targets});
   // Static key-light pass. Moving parts retain local contact shadows.
   renderer.shadowMap.type=T.PCFShadowMap;
   renderer.shadowMap.autoUpdate=false;
@@ -687,8 +720,9 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     root.traverse(obj=>{if(obj.isMesh&&obj.material.isMeshStandardMaterial)obj.castShadow=true;});
   }
   const pointer=new T.Vector2(),ray=new T.Raycaster(),look=new V(0,1.55,0),goal=new V();
-  const start=new V(0,4.95,12.45),aim=new V(),pan=new T.Vector2();
+  const start=new V(0,4.88,12.45),aim=new V(),pan=new T.Vector2();
   camera.position.copy(start);
+  let observing=false,approach=0;
   let focus=null,drag=null,frame,previous=0,time=0,wave=3,jump=0,hovered='',pending=false,focusTime=0;
   // Transform a live DOM surface from its top-left pixel to the projected screen plane.
   // Keeping the perspective divisor lets the browser hit-test the tilted display.
@@ -722,7 +756,7 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     screenElement.style.height=screenView.height+'px';
   }
   function projectScreen(){
-    const {screen,width,height,units}=screenView;
+    const {plane:screen=screenView.screen,width,height,units}=screenView;
     const x=canvas.clientWidth/2,y=canvas.clientHeight/2;
     local.makeScale(units,-units,1).setPosition(-width*units/2,height*units/2,0);
     viewport.set(x,0,0,x, 0,-y,0,y, 0,0,1,0, 0,0,0,1);
@@ -738,10 +772,14 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
   let budget=0,samples=0,total=0,graphicsMode;
   function applyDetail(){
     const sparse=budget>0||prefs.graphics==='Lite';
-    stars.setDrawRange(0,sparse?320:900);
+    stars.setDrawRange(0,sparse?440:900);
     streaks.setDrawRange(0,sparse?380:1040);
-    rocks.forEach((r,i)=>r.visible=prefs.route!==5&&(!sparse||i%3===0));
-    sparks.visible=!sparse||focus===hologram;
+    if(prefs.route===8&&!rocks.length)loadBelt();
+    rocks.forEach((r,i)=>{
+      r.visible=prefs.route===8;
+      r.scale.setScalar(.17+(i%7)**2*.023);
+    });
+    sparks.visible=true;
     glazing.visible=!sparse;
   }
   function measure(ms){
@@ -760,9 +798,9 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     const ceiling={High:2.5,Balanced:1.75,Lite:1}[prefs.graphics];
     const pixels={High:5200000,Balanced:3300000,Lite:1700000}[prefs.graphics];
     const maxRatio=Math.sqrt(pixels/(canvas.clientWidth*canvas.clientHeight));
-    const native=Math.max(prefs.graphics==='High'?1.35:1,devicePixelRatio);
+    const native=Math.max(prefs.graphics==='High'?1.65:1.25,devicePixelRatio);
     const ratio=Math.min(native,ceiling,maxRatio);
-    const adjusted=budget<2?ratio:Math.min(ratio,Math.max(.85,ratio*(budget===2?.86:.72)));
+    const adjusted=budget<2?ratio:Math.min(ratio,Math.max(1,ratio*(budget===2?.92:.82)));
     if(Math.abs(renderer.getPixelRatio()-adjusted)>.01)renderer.setPixelRatio(adjusted);
     if(canvas.width!==Math.floor(canvas.clientWidth*renderer.getPixelRatio())||
        canvas.height!==Math.floor(canvas.clientHeight*renderer.getPixelRatio())){
@@ -779,12 +817,14 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     renderer.shadowMap.enabled=prefs.graphics!=='Lite';
     renderer.shadowMap.needsUpdate=true;
     const mode=prefs.lighting;
-    scene.environmentIntensity=mode==='Night'?.19:.6;
+    const light=courses[prefs.route][1];
+    ambient.color.set(light).lerp(new T.Color(0xe4ecff),.44);
+    scene.environmentIntensity=mode==='Night'?.21:.68;
     ambient.intensity=mode==='Night'?.28:.91;
-    sun.color.set(mode==='Amber'?0xff8936:0xffdfb8);
-    sun.intensity=mode==='Night'?.35:2.8;
+    sun.color.set(mode==='Amber'?0xff8936:light);
+    sun.intensity=mode==='Night'?.42:prefs.route===3?1.1:3.75;
     fill.intensity=mode==='Night'?.4:mode==='Amber'?.8:1.3;
-    fill.color.set(mode==='Amber'?0xffbd71:0x9bcaff);
+    fill.color.set(mode==='Amber'?0xffbd71:light).lerp(new T.Color(0xffedd4),.32);
     applyDetail();
   }
   function track(e){
@@ -806,8 +846,15 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     let obj=hit?.object;
     control=obj?.userData.control;
     // Match the launcher bounds in the main display's 1024 × 550 artwork.
-    if(obj?.userData.launcher&&hit.uv.x>.60&&hit.uv.y>.60&&hit.uv.y<.82)control='typing';
+    if(obj?.userData.launcher){
+      const x=hit.uv.x*1024,y=(1-hit.uv.y)*460;
+      if(x>630&&x<980&&y>110&&y<186)control='typing';
+      const i=Math.floor((x-44)/318);
+      if(i>=0&&i<3&&y>210&&y<436&&x-44-i*318<294)control='featured-'+i;
+    }
     while(obj&&obj.parent!==scene)obj=obj.parent;
+    if(obj===deck&&!control)control='keyboard';
+    if(obj?.name==='settings'&&obj!==deck&&!control)control='settings';
     return obj?.name;
   }
   const fingers=new Map();
@@ -867,8 +914,11 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(fingers.size===2)span=pinchDistance();
     canvas.setPointerCapture(e.pointerId);
-    const selected=pick(e);
-    if(selected==='settings')control=keyAt()==='lights'?'lights':'keyboard';
+    const selected=observing?null:pick(e);
+    if(selected==='settings'&&control==='keyboard'){
+      const key=keyAt();
+      if(key)control=key==='lights'?'lights':'keyboard';
+    }
     drag={x:e.clientX,y:e.clientY,pan:pan.clone(),moved:false,selected,control,
       origin:selected==='mango'?mango.position.clone():null};
   };
@@ -896,12 +946,12 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
       pan.set(T.MathUtils.clamp(drag.pan.x-dx*10/innerWidth,-4.15,4.15),T.MathUtils.clamp(drag.pan.y+dy*5/innerHeight,-1.32,1.9));
       hover(null,0,0);return;
     }
-    if(pending||focus)return;
+    if(pending||focus||observing)return;
     pending=true;
     requestAnimationFrame(()=>{
       pending=false;
       if(focus)return;
-      hovered=pick(e);hover(control||(hovered==='settings'?'keyboard':hovered),e.clientX,e.clientY);
+      hovered=pick(e);hover(control||hovered,e.clientX,e.clientY);
       canvas.style.cursor=hovered?'pointer':'grab';
     });
   };
@@ -919,15 +969,11 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     e.preventDefault();
     prefs.zoom=T.MathUtils.clamp(prefs.zoom-e.deltaY*.0009,.8,1.65);
   };
-  const previews=new Map();
-  function preview(index){
-    if(!previews.has(index))previews.set(index,sky(index,.2));
-    return previews.get(index);
-  }
   function swapSky(){
     showCourse();
-    const old=windowArt.material.map;
-    windowArt.material.map=texture(sky(prefs.route));old.dispose();configure();
+    cosmos.set(prefs.route);
+    approach=prefs.motion?1:0;
+    configure();
   }
   function animate(now){
     if(document.hidden)return;
@@ -949,25 +995,29 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
       const led=monitor.userData.led.material;
       led.opacity+=((!focus&&hovered===monitor?.9:.18)-led.opacity)*(motion?1-Math.exp(-dt*12):1);
     }
+    mechanics(t,hovered?control:null);
     if(jump){
-      const next=motion?Math.max(0,jump-dt):0;
-      if(jump>.6&&next<=.6)swapSky();
+      const next=motion?Math.max(0,jump-elapsed/1000):0;
+      if(jump>1.2&&next<=1.2)swapSky();
       jump=next;
     }
-    const warp=Math.sin(jump*Math.PI/1.2);
+    const warp=Math.sin(jump*Math.PI/2.4);
+    flash.visible=warp>.45;
+    flash.material.opacity=.94*warp**10;
     warpField.visible=warp>.01||(prefs.motion&&prefs.route===5);
     warpField.material.opacity=.72*warp+(prefs.route===5?.42:0);
     warpField.scale.setScalar(1+warp*1.5+(time*1.8)%1);
-    windowArt.material.color.setScalar(1-warp*.85);
+    approach=motion?approach*Math.exp(-dt*1.85):0;
+    cosmos.tick(t,approach);
     dust.rotation.z=t*.002;
     dust.position.x=Math.sin(t*.058)*.8;
     dust.position.y=Math.cos(t*.09)*.12;
     dust.position.z=Math.sin(t*.13)*.51;
-    windowArt.position.x=Math.sin(t*.032)*.46;
-    dust.material.size=.026+warp*.08;
+
+    dust.material.size=.017+warp*.08;
     dust.scale.set(1+warp*2,1+warp*2,1);
-    for(const [i,r] of rocks.entries()){
-      r.position.x=-13+i*1.6+Math.sin(t*.11+i)*.82;r.rotation.x=t*.1+i;
+    if(prefs.route===8)for(const [i,r] of rocks.entries()){
+      r.position.x=((i*7.23+t*.48)%34)-17;r.rotation.x=t*.1+i;
     }
     holo.rotation.y=Math.sin(t*.65)*.24-.16;
     holo.position.y=1.47+Math.sin(t*1.7)*.036;
@@ -976,7 +1026,7 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     sparks.rotation.y=t*.085;
     escapeKey.position.y+=((hovered==='settings'&&control==='lights'?.098:.13)-escapeKey.position.y)*.35;
     const mood=pilot(mango,t,dt,motion),pulse=pilot(drone,t,dt,motion);
-    const listening=mood==='listen';
+    const listening=mood==='listen'||mood.startsWith('at:');
     const dance=mood==='dance'||mood==='celebrate';
     const follow=motion?1-Math.exp(-dt*7):1;
     const greeting=!focus&&Math.abs(drone.position.x-mango.position.x)<.76&&drone.position.y>2.9;
@@ -1000,7 +1050,7 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     const tallView=1-T.MathUtils.smoothstep(camera.aspect,.52,1.15);
     const damp=motion?1-Math.exp(-dt*(drag?16:5.8)):1;
     if(screenView){
-      const {screen,units,side,frame}=screenView;
+      const {plane:screen=screenView.screen,units,side,frame}=screenView;
       if(side){
         frame.quaternion.copy(focus.quaternion).invert().multiply(frame.userData.tilt);
       }
@@ -1019,7 +1069,7 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
         up.set(0,1,0);
       }
     }else{
-      aim.set(pan.x,1.53+pan.y,0);
+      aim.set(pan.x,1.82+pan.y,0);
       goal.copy(start);
       // Keep the eye below the overhead light well, including pointer sway.
       goal.z-=tallView*1.05;
@@ -1027,8 +1077,15 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
       aim.y-=tallView*.09;
       goal.x=pan.x*.72+(motion?pointer.x*.24:0);
       goal.y+=motion?pointer.y*.12:0;
+      if(observing){
+        goal.set(pan.x*.48,3.78,-1.61);
+        aim.set(pan.x,3.12+pan.y,-8.8);
+      }else{
+        goal.z-=warp*3.85;
+        aim.y+=warp*1.74;
+      }
     }
-    const fov=T.MathUtils.clamp(66/camera.aspect,36,52)-tallView*4+
+    const fov=observing?T.MathUtils.clamp(54/camera.aspect,36,65):T.MathUtils.clamp(69/camera.aspect,36,52)-tallView*4+
       T.MathUtils.clamp((.46-camera.aspect)*90,0,13);
     if(screenView){
       const progress=motion?Math.min(1,Math.max(0,(now-focusTime)/820)):1;
@@ -1044,7 +1101,7 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     }else{
       camera.up.lerp(up.set(0,1,0),firstFrame?1:damp).normalize();
       camera.position.lerp(goal,firstFrame?1:damp);look.lerp(aim,firstFrame?1:damp);
-      camera.fov+=((fov+warp*22)/(focus?1:prefs.zoom)-camera.fov)*(firstFrame?1:damp);
+      camera.fov+=((fov+warp*7)/(focus?1:prefs.zoom)-camera.fov)*(firstFrame?1:damp);
     }
     camera.lookAt(look);
     camera.updateProjectionMatrix();
@@ -1058,7 +1115,8 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
   document.addEventListener('visibilitychange',resume);
   animate(performance.now());
   return {
-    configure,preview,press,padPress,
+    configure,press,padPress,
+    observe(on){observing=on;pan.set(0,0);pointer.set(0,0);},
     focus(id,element,includeKeys=false){
       release();
       workstation=includeKeys;
@@ -1083,7 +1141,7 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     },
     bay(side){pan.set(side*3.72,0);pointer.set(0,0);},
     reset(){pan.set(0,0);pointer.set(0,0);},
-    travel(){if(prefs.motion)jump=1.2;else swapSky();},
+    travel(){if(prefs.motion)jump=2.4;else swapSky();},
     command,react(id='mango'){command(id,'celebrate');},
     stop(){document.removeEventListener("visibilitychange",resume);window.removeEventListener("pointermove",track);cancelAnimationFrame(frame);viewportObserver.disconnect();renderer.dispose();}
   };

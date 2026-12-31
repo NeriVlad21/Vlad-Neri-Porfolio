@@ -1,0 +1,102 @@
+// Only the visitor's own words reach this command interpreter. Online replies
+// are displayed as text and cannot operate the ship.
+const destinations=[/earth|home planet/,/moon|luna\b/,/saturn|ringed planet/,/deep space|void/,/nebula|veil/,/hyper ?space|warp speed/,/mars|red planet/,/jupiter|gas giant/,/asteroid (belt|field)|asteroids/,/black hole|singularity/,/spiral|galax/];
+const notes=[
+  'Watch the city lights on the night side. The clouds move separately from the surface.',
+  'Look along the edge of the shadow for lunar craters.',
+  'Try the panoramic view to see the gaps in the rings.',
+  'This is the quietest course on our chart.',
+  'Look for the dark dust lanes cutting through the bright gas.',
+  'The streaks fan out from our flight path.',
+  'Iron-rich dust gives Mars its rusty color.',
+  'Look for the cloud bands on the largest planet in our solar system.',
+  'Rocks pass at different depths. Try “play asteroid run” to dodge them.',
+  'The bright arcs show how light from an orbiting disk bends around a black hole.',
+  'Look for spiral arms around the bright nucleus.'
+];
+const gestures=[
+  [/dance|groove|spin/,'dance'],[/wave|salute/,'wave'],[/patrol|resume|roam/,'patrol'],
+  [/\b(left|port)\b/,'left'],[/\b(right|starboard)\b/,'right'],[/dock|charge|home/,'dock']
+];
+
+export function interpret(q,m,{key,stations,routes,scene,prefs,apps,projects,orders,travel,observe,answer}){
+  const mango=key==='mango';
+  const yes=/^(yes|yeah|yep|ok(ay)?|sure|please|do it|let.s go|go ahead|sige|oo)\b/.test(q);
+  const proposal=m.proposal;
+  delete m.proposal;
+  if(yes&&proposal)return answer(proposal);
+  if(yes&&m.offer){
+    const command=({show_projects:'projects',open_project:'projects',open_tech:'skills',open_certs:'certificates',open_contact:'contact',open_resume:'profile',open_about:'profile',open_game:'2048'})[m.offer.type];
+    m.offer=null;
+    if(command)return answer('open '+command);
+  }
+  if(/\b(rock|paper|scissors)\b/.test(q)){
+    const choices=['rock','paper','scissors'];
+    if(!m.match||/rock.?paper/.test(q)){
+      m.match=[0,0];
+      return 'First to three. Choose rock, paper or scissors.';
+    }
+    const pick=choices.findIndex(x=>q.includes(x)),bot=Math.floor(Math.random()*3);
+    const draw=pick===bot,win=(pick-bot+3)%3===1;
+    if(!draw)m.match[win?0:1]++;
+    const [you,me]=m.match,end=Math.max(you,me)===3;
+    if(end)delete m.match;
+    scene?.command(key,end?'celebrate':draw?'listen':'wave');
+    return 'I chose '+choices[bot]+'. '+(draw?'Draw.':win?'You win this round.':'My point.')+' You '+you+' – '+me+' '+stations[key]+(end?(you>me?' · You won!':' · Match to me!'):' · Again?');
+  }
+  const route=destinations.findIndex(r=>r.test(q));
+  const fly=/\b(jump|travel|go|take|fly|set|warp|visit|switch|head|bring|plot|navigate|cruise|show|explore|orbit)\b/.test(q);
+  const there=route<0&&/there|that one|that planet|that destination/.test(q)?m.course:route;
+  if(there>=0&&fly&&!/how (do|can|would)|what (if|happens)/.test(q)){
+    if(!scene)return 'Navigation needs the 3D desk.';
+    m.course=there;
+    travel(there);
+    return (mango?'Buckle up! ':'Course locked. ')+routes[there]+'.';
+  }
+  if(route>=0&&!/play|game/.test(q)){
+    m.course=route;m.proposal='fly there';
+    return routes[route]+' · '+notes[route]+' Shall I set a course?';
+  }
+  if(/panoram|look outside|observation (mode|deck)|window view/.test(q)&&scene){
+    observe(true);return 'Enjoy the view.';
+  }
+  if(/next (stop|planet|destination|orbit)|surprise me/.test(q)&&scene){
+    m.course=(prefs.route+1)%routes.length;
+    travel(m.course);return 'Next stop, '+routes[m.course]+'.';
+  }
+  if(/\b(lights?|lighting|dim|bright|night mode|day mode|amber|darker|warmer|daylight)\b/.test(q)&&scene&&!/what|how do/.test(q)){
+    const mode=/night|dim|dark|off|lower/.test(q)?'Night':/warm|amber|orange|gold/.test(q)?'Amber':
+      /bright|day|white|on\b|restore|normal/.test(q)?'Daylight':null;
+    if(!mode)return 'Try “dim the lights”, “warm lighting” or “daylight”.';
+    prefs.lighting=mode;scene.configure();scene.command(key,'wave');
+    return mango?({Night:'Lights low. Best seats in the galaxy.',Amber:'A little sunset for the cabin.',Daylight:'Good morning, captain!'})[mode]:'Cabin lighting set to '+mode.toLowerCase()+'.';
+  }
+  const who=/pixel/.test(q)?'pixel':/vld|mango/.test(q)?'mango':/\b(it|them|him|her)\b/.test(q)?m.unit||key:key;
+  const move=/\b(move|hover|scan|inspect|stand|park|sit|float|go|head|fly|stay|come|send|position)\b/.test(q);
+  const target=/keyboard|keys/.test(q)?'settings':apps.find(([test,id])=>!['mango','pixel'].includes(id)&&test.test(q))?.[1];
+  if(move&&target&&scene&&!/open|launch|show|go to (projects|contact|games|settings)/.test(q)){
+    scene.command(who,'at:'+target);m.unit=who;
+    return stations[who]+' moving to '+(target==='settings'?'the keyboard':stations[target])+'.';
+  }
+  const intent=gestures.find(([test])=>test.test(q))?.[1];
+  if(intent&&!/open|show|play|launch|right now|all right|right\?/.test(q)){
+    m.unit=who;
+    scene?.command(who,intent);
+    if(/both|together/.test(q))scene?.command(who==='pixel'?'mango':'pixel',intent);
+    return who===key?orders[intent]:stations[who]+' received your order to '+intent+'.';
+  }
+  const rank=/\b(first|second|third|last|next|another)\b/.exec(q)?.[1];
+  if(m.list?.length&&rank){
+    const n=({first:0,second:1,third:2,last:m.list.length-1})[rank]??(m.cursor+1)%m.list.length;
+    const chosen=m.list[n];
+    if(!chosen)return 'I found only '+m.list.length+' in this group.';
+    m.cursor=n;
+    return answer((/open|launch|show/.test(q)?'open ':'tell me about ')+chosen.title);
+  }
+  if(/recommend|suggest|which projects|showcase|featured|portfolio tour|best work|list (the |your |his )?projects|^projects?$/.test(q)&&!projects.some(p=>q.includes(p.title.toLowerCase()))){
+    const term=projects.flatMap(p=>p.stack).find(t=>t.length>2&&q.includes(t.toLowerCase()));
+    m.list=projects.filter(p=>term?p.stack.includes(term):p.featured);
+    m.cursor=0;m.proposal='open first';
+    return (mango?'I’d start with ':'Top match · ')+m.list.map(p=>p.title).join(' · ')+'. Open the first one?';
+  }
+}

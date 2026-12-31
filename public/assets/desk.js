@@ -1,10 +1,14 @@
+import {interpret} from './crew.js?v=11';
+import {courses} from './orbit.js?v=11';
+import {fetchWorkerTurn} from './mascot.js';
+
 const gameNames=['Tic-Tac-Toe','Connect Four','2048','Asteroid run','Memory','Reaction time'];
 const stations = {
   projects:'Projects', 'tech-stack':'Tech stack', profile:'About Vlad', education:'Data vault',
   contact:'Contact', experience:'Media & experience', games:'Arcade', navigation:'Navigation',
   settings:'Ship controls', mango:'VLD-01', pixel:'PIXEL'
 };
-const routes = ['Earth orbit','Moon','Saturn','Deep space','Nebula','Hyperspace'];
+const routes=courses.map(([name])=>name);
 const icons = {
   navigation:'M12 2 4 21l8-5 8 5Z', settings:'M3 6h6m4 0h8M3 18h10m4 0h4M9 3v6m8 6v6M3 12h2m4 0h12M5 9v6',
   sound:'M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14',
@@ -25,14 +29,16 @@ export function mountDesk(projects) {
   root.innerHTML = `
     <canvas id="port" aria-label="Vlad’s interactive 3D workstation. Drag to look around or use Stations."></canvas>
     <header class="flight-bar">
-      <div class="insignia"><svg viewBox="0 0 44 36"><path fill="#98edff" d="M0 2h10l12 20L34 2h10L22 36Z"/><path fill="white" d="M15 2h14l-7 12Z"/></svg><div>Vlad Neri<small>VLAD.OS   /   01</small></div></div>
+      <div class="insignia"><svg viewBox="0 0 44 36"><path fill="#98edff" d="M0 2h10l12 20L34 2h10L22 36Z"/><path fill="white" d="M15 2h14l-7 12Z"/></svg><div>Vlad Neri<small>VLAD.OS   /   V11</small></div></div>
       <div class="tools">
         <a href="?classic">Classic portfolio ↗</a>
+        <button data-action="observe" title="Panoramic view" aria-label="Panoramic view" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.5"/></svg></button>
         <button data-action="sound" aria-label="Sound" aria-pressed="false" title="Sound">${icon('sound')}</button>
         <button data-go="settings" aria-label="Ship controls" title="Ship controls">${icon('settings')}</button>
         <button data-action="fullscreen" aria-label="Fullscreen" title="Fullscreen">${icon('fullscreen')}</button>
       </div>
     </header>
+    <div class="observation"><button data-action="previous" aria-label="Previous destination">‹</button><button data-action="observe">Return to desk</button><button data-action="next" aria-label="Next destination">›</button></div>
     <div class="transmission" role="status"></div>
     <div class="target-tag"></div>
     <div class="bay-selector" role="group" aria-label="Camera views">
@@ -50,7 +56,7 @@ export function mountDesk(projects) {
   const panel=$('#terminal'), content=$('.readout'), canvas=$('#port');
   const padBar=document.createElement('div');
   padBar.className='pad-bar';
-  for(const [key,label] of Object.entries({ArrowLeft:'←',ArrowUp:'↑',ArrowDown:'↓',ArrowRight:'→',Back:'B',Confirm:'A',Restart:'↻'})){
+  for(const [key,label] of Object.entries({ArrowLeft:'←',ArrowUp:'↑',ArrowDown:'↓',ArrowRight:'→',Back:'B',Confirm:'A',Restart:'↻',Pause:'Ⅱ'})){
     const button=document.createElement('button');
     button.textContent=label;button.setAttribute('aria-label',key);
     button.onpointerdown=e=>{
@@ -120,6 +126,11 @@ export function mountDesk(projects) {
     field=e.target;
   });
   function typeKey(key){
+    if(key==='observe')return observe(!observing);
+    if(key?.startsWith('featured-')){
+      request.project=projects.filter(p=>p.featured)[Number(key.slice(-1))];
+      key='projects';
+    }
     if(key==='lights'){open('lights');return;}
     scene?.press(key);
 
@@ -146,7 +157,7 @@ export function mountDesk(projects) {
     else field.setRangeText(insert,start,end,'end');
     field.dispatchEvent(new Event('input',{bubbles:true}));
   }
-  const mapKey=k=>({a:'ArrowLeft',d:'ArrowRight',w:'ArrowUp',s:'ArrowDown',' ':'Confirm',Enter:'Confirm',x:'Confirm',b:'Back',r:'Restart'})[k]||(k.startsWith('Arrow')?k:null);
+  const mapKey=k=>({a:'ArrowLeft',d:'ArrowRight',w:'ArrowUp',s:'ArrowDown',' ':'Confirm',Enter:'Confirm',x:'Confirm',b:'Back',r:'Restart',p:'Pause'})[k]||(k.startsWith('Arrow')?k:null);
   function pad(key,release=false){
     if(!key||active!=='games')return;
     if(!release)scene?.padPress(key);
@@ -267,32 +278,60 @@ export function mountDesk(projects) {
       <button data-action="sound" aria-pressed="${prefs.sound}">Ambient audio</button>
       <button data-action="fullscreen">Fullscreen</button><button data-action="reset">Reset camera</button></div>`;
   }
-  // Session-only memory. Messages stay in this tab and are inserted as text.
+  // Only online turns after opt-in can enter worker history.
+  const crew={mango:{},pixel:{}};
   const conversations={mango:[],pixel:[]};
   const friends={};
   const topics={};
   const apps=[
     [/cert|vault|credential|education/,'education'],[/skill|tech|tool/,'tech-stack'],
-    [/project|work archive|gallery/,'projects'],[/media|video|experience|tide/,'experience'],
+    [/project|\bwork\b|gallery/,'projects'],[/media|video|experience|tide/,'experience'],
     [/phone|contact|email/,'contact'],[/profile|about|resume|résumé|hologram/,'profile'],
-    [/setting|control/,'settings'],[/orbit|navigation|destination/,'navigation'],
+    [/setting|control/,'settings'],[/orbit|navigation|destination|star chart/,'navigation'],
     [/game|arcade|console/,'games'],[/pixel/,'pixel'],[/vld|mango/,'mango']
   ];
+  let observing=false;
+  function observe(on){
+    if(!scene)return;
+    if(active)close();
+    observing=on;
+    root.classList.toggle('observing',on);
+    root.querySelector('[aria-label="Panoramic view"]').setAttribute('aria-pressed',on);
+    prefs.zoom=1;
+    scene.observe(on);
+    $('.target-tag').textContent='';
+    say(on?'Drag to look around · Zoom to approach':'',2500);
+  }
   function travel(index){
     prefs.route=index;
     $('.route span').textContent=routes[index];
-    close();scene?.travel();say('Course set   /   '+routes[index],2200);
+    if(active)close();
+    scene?.travel();say('Course set   /   '+routes[index],2200);
   }
   function chat(key){
     const mango=key==='mango';
 
-    content.innerHTML=`<small>LOCAL SCRIPTED GUIDE</small>
+    const memory=crew[key];
+    content.innerHTML=`<div class="crew-link"><small>${mango?'VLD-01   /   HOST':'PIXEL   /   FLIGHT SYSTEMS'}</small>
+      <label title="Send new questions and recent online turns to Vlad’s chat service"><input type="checkbox" data-online ${memory.online?'checked':''}> Online replies</label></div>
       <div role="log" class="dialogue"></div>
-      <form class="radio"><input aria-label="Message robot" maxlength="120" placeholder="Ask about projects or say dance" required><button>Send</button></form>
+      <form class="radio"><input aria-label="Message robot" maxlength="300" placeholder="Ask about Vlad or give an order" required><button>Send</button></form>
       <div class="crew-controls">${['Wave','Dance','Left','Right','Dock','Patrol'].map(a=>'<button data-order="'+a.toLowerCase()+'">'+a+'</button>').join('')}</div>
       <div class="station-list">${buttons(mango?['games','profile','projects']:['games','projects','tech-stack','education','navigation'])}<button data-action="talk">${mango?'Any secrets?':'Run diagnostics'}</button></div>`;
     const log=content.querySelector('.dialogue'),form=content.querySelector('form');
     const history=conversations[key];
+    const online=content.querySelector('[data-online]');
+    const status=content.querySelector('.crew-link small');
+    const standby=status.textContent;
+    let pending=0;
+    online.onchange=()=>{
+      pending++;
+      status.textContent=standby;
+      memory.online=online.checked;
+      memory.turns=[];
+      memory.offer=null;
+      send(online.checked?'I’ll send new questions and recent online turns to Vlad’s chat service. Ship commands stay local.':'Back on local guidance. Online context cleared.',false,false);
+    };
     function send(text,user=false,remember=true){
       if(remember){
         history.push({text,user});
@@ -306,7 +345,7 @@ export function mountDesk(projects) {
       log.scrollTop=log.scrollHeight;
     }
     for(const line of history)send(line.text,line.user,false);
-    if(!history.length)send(mango?'VLD-01 on duty. Try “open projects”, “jump to Saturn”, “play Connect Four” or “dance”. My rhythm is still in beta.':'PIXEL online. I scan the desk for bugs. Ask about tools, certificates or projects.');
+    if(!history.length)send(mango?'I’m VLD-01. Ask for a project recommendation, tell me to dance or challenge me to rock paper scissors.':'PIXEL ready. I handle flight and systems. Try “dim the lights”, “take us to Mars” or “scan the keyboard”.');
     const replies=mango?[
       'Look up Manga Haven in Projects. I’m still overdue on volume 42.',
       'Try the media console for TenthTide Vibes. I asked for a cameo. Apparently I blink too much.',
@@ -318,8 +357,7 @@ export function mountDesk(projects) {
       left:'Moving to the port side.',right:'Moving to starboard.',
       dock:'Returning to my charger.',patrol:'I’ll resume my rounds when you leave.'};
     function answer(text){
-      const q=text.toLowerCase();
-      const words=q.split(/[^a-z]+/);
+      const q=text.toLowerCase().trim();
       const introduction=text.match(/^(?:my name is|call me|i go by)\s+([\p{L} '-]{1,30})/iu);
       if(introduction){
         friends[key]=introduction[1].trim();
@@ -331,9 +369,17 @@ export function mountDesk(projects) {
       if(/^(forget|clear chat)/.test(q)){
         delete friends[key];
         history.length=0;delete topics[key];log.replaceChildren();
-        return 'Log cleared. Your secrets are safe from PIXEL.';
+        pending++;
+        for(const name of Object.keys(memory))delete memory[name];
+        online.checked=false;
+        return 'Local log cleared.';
       }
-      if(/\b(no|never|don.t|not)\b/.test(q))return 'Standing by. No changes made.';
+      if(/\b(no|never|don.t|not|^stop|cancel|avoid|without|shouldn.t|wouldn.t)\b/.test(q)){
+        pending++;delete memory.proposal;delete memory.match;memory.offer=null;
+        return 'Standing by. No changes made.';
+      }
+      const command=interpret(q,memory,{key,stations,routes,scene,prefs,apps,projects,orders,travel,observe,answer});
+      if(command)return command;
       if(/thank|nice job|well done|good (bot|job)|awesome/.test(q)){
         scene?.command(key,'celebrate');
         return mango?'Anytime, '+visitor+'. I’ll put that on my performance review.':'Compliment logged. Fans spinning at a perfectly normal speed.';
@@ -348,7 +394,7 @@ export function mountDesk(projects) {
       }
       if(/who are you|are you (real|ai)|what can you do|^help/.test(q)){
         scene?.command(key,'wave');
-        return 'I’m '+stations[key]+', a local scripted guide. Try “open skills”, “play memory”, “fly to the Moon” or ask about any project.';
+        return 'I’m '+stations[key]+', your shipboard guide. Try “open skills”, “play memory”, “fly to the Moon” or ask about any project.';
       }
       if(/where are we|current (orbit|location)|where am i/.test(q))return 'We’re in '+routes[prefs.route]+'. Try “fly to Saturn”.';
       if(/joke|make me laugh/.test(q)){
@@ -358,33 +404,21 @@ export function mountDesk(projects) {
       if(/typing (test|challenge)|practice typing|flight typing/.test(q)){
         open('typing');return 'Keyboard ready. The clock starts with your first character.';
       }
-      const route=routes.findIndex(r=>q.includes(r.toLowerCase().split(' orbit')[0]));
-      if(route>=0&&/\b(jump|travel|go|take|fly|set|warp|visit|switch)\b/.test(q)){
-        if(!scene)return 'Navigation needs the 3D desk.';
-        travel(route);return 'Arrived at '+routes[route]+'.';
-      }
       const game=[/tic.?tac|noughts/,/connect.?(four|4)/,/2048/,/asteroid/,/memory/,/reaction/].findIndex(r=>r.test(q));
       const requested=projects.find(p=>q.includes(p.title.toLowerCase())||q.includes(p.id.replaceAll('-',' '))||q.includes(p.id));
       if(!requested&&topics[key]?.id&&/^(open|show) (it|that|that one|the project)[.!?]*$/.test(q)){
         open('projects',false,{project:topics[key]});
         return 'Opened '+topics[key].title+'.';
       }
-      const launch=/\b(open|show|launch|play|start|browse|take me to|go to)\b/.test(q);
+      const launch=/\b(open|show|launch|play|start|browse|load|view|pull up|bring up|take me to|go to)\b/.test(q);
       const station=game>=0?'games':requested?'projects':apps.find(([pattern])=>pattern.test(q))?.[1];
       if(launch&&station&&station!==key){
         if(requested)topics[key]=requested;
         open(station,false,{game,project:requested});
         return 'Opened '+(requested?.title||stations[station])+'.';
       }
-      if(mango&&/pixel/.test(q)&&scene){
-        scene.command('pixel',/dock|charge/.test(q)?'dock':'patrol');
-        scene.command('pixel','wave');scene.command(key,'wave');
-        return /dock|charge/.test(q)?'PIXEL is heading home.':'PIXEL is back on patrol. No crumbs will escape us.';
-      }
       if(/celebrate|high five/.test(q)){scene?.react(key);return 'Victory protocol engaged!';}
-      const order=Object.keys(orders).find(k=>words.includes(k))||(/charge|home/.test(q)?'dock':'');
-      scene?.command(key,order||'wave');
-      if(order)return orders[order];
+      scene?.command(key,'listen');
       if(/credential|certif|cybersecurity|ccp|degree|gwa/.test(q)){
         topics[key]='education';
         return 'Vlad’s CS average is 1.77. His credentials include CCP, Cisco Data Analytics Essentials and Python, Django & AWS. Say “open vault” for the originals and CCP verification.';
@@ -401,30 +435,54 @@ export function mountDesk(projects) {
         return p.title+' — '+(requested?p.subtitle:p.summary)+'. Ask about the stack or Vlad’s role.';
       }
       const technology=projects.flatMap(p=>p.stack).find(t=>t.length>2&&q.includes(t.toLowerCase()));
-      if(technology)return technology+' appears in '+projects.filter(p=>p.stack.includes(technology)).map(p=>p.title).join(', ')+'.';
+      if(technology){
+        memory.list=projects.filter(p=>p.stack.includes(technology));memory.cursor=0;topics[key]=memory.list[0];
+        return technology+' appears in '+memory.list.map(p=>p.title).join(', ')+'. Ask about one by name or position.';
+      }
       if(/game|play|challenge/.test(q))return 'Select Arcade below and I’ll meet you for Tic-Tac-Toe or Connect Four.';
       if(/skill|stack|tool/.test(q))return 'Python for machine learning, Kotlin for Android and React for the web. The left monitor links tools to projects.';
       if(/video|tide|edit/.test(q))return 'Vlad edits Facebook videos and ads and runs TenthTide Vibes with 2.5K subscribers. Try the media tablet.';
       if(/contact|email|hire/.test(q))return 'Use the phone or email mereziko@gmail.com.';
       if(/about|vlad|school|career|background|resume|résumé/.test(q))return 'Vlad studies Computer Science at PHINMA UPang College of Urdaneta. He builds apps, reviews AI datasets and edits videos. Download his résumé at the projector.';
-      if(/project|work|build/.test(q))return 'Ask me by name about '+projects.filter(p=>p.featured).map(p=>p.title).join(', ')+'.';
+      if(/^(work|builds?)\W*$/.test(q))return answer('featured');
       if(/^(hi|hello|hey)\b/.test(q))return mango?'Hey! Saving a mango for you.':'Signal locked. Welcome aboard.';
       if(/secret|joke|diagnostic/.test(q))return replies[index++%replies.length];
       scene?.command(key,'listen');
-      return 'I know a few commands. Try “projects”, “skills”, “about Vlad”, “dance” or “dock”.';
+      return null;
     }
-    form.onsubmit=e=>{
+    form.onsubmit=async e=>{
       e.preventDefault();
       const text=form.querySelector('input').value.trim();
-      if(text){
-        send(text,true);
-        const reply=answer(text);
-        send(reply);form.reset();
+      if(!text)return;
+      const run=++pending;
+      status.textContent=standby;
+      send(text,true);form.reset();
+      const reply=answer(text);
+      if(reply){send(reply);return;}
+      const turns=memory.turns||[];
+      if(memory.online)status.textContent=stations[key]+'   /   Thinking…';
+      const result=await fetchWorkerTurn(text,turns,{
+        ...(memory.online?{}:{apiUrl:''}),timeoutMs:6500,
+        context:{page:'desk-'+key,lastTopic:topics[key]?.title||routes[prefs.route],pendingOffer:memory.offer}
+      });
+      if(run!==pending||!form.isConnected)return;
+      status.textContent=standby;
+      const line=result.reply.replace(/^\s*\*[^*]+\*\s*(Translation:\s*)?/i,'').replace(/\bVLD-1\b/g,stations[key]);
+      if(memory.online){
+        memory.turns=[...turns,{role:'user',content:text},{role:'assistant',content:line.slice(0,300)}].slice(-8);
       }
+      memory.offer=result.pendingOffer;
+      scene?.command(key,mango?'wave':'listen');
+      send((memory.online&&result.source==='fallback'?'Local guide · ':'')+line);
     };
     for(const b of content.querySelectorAll('[data-order],[data-action=talk]'))b.onclick=()=>send(answer(b.dataset.order||'secret'));
   }
   function open(key,instant=false,request={}){
+    if(key==='observe')return observe(!observing);
+    if(key?.startsWith('featured-')){
+      request.project=projects.filter(p=>p.featured)[Number(key.slice(-1))];
+      key='projects';
+    }
     if(key==='lights'){
       prefs.lighting=({Daylight:'Amber',Amber:'Night',Night:'Daylight'})[prefs.lighting];
       scene.configure();say(prefs.lighting+' lights',1200);return;
@@ -481,23 +539,15 @@ export function mountDesk(projects) {
       }else if(key==='typing')startPractice();
       else if(key==='settings')content.innerHTML=settings();
       else if(key==='navigation'){
-        content.innerHTML='<div class="station-list">'+routes.map((name,i)=>'<button data-route="'+i+'" aria-pressed="'+(i===prefs.route)+'">'+name+'</button>').join('')+buttons(['settings'])+'</div>';
-        if(scene){
-          const cards=content.querySelectorAll('[data-route]');
-          let i=0;
-          function renderRoute(){
-            if(!cards[i]?.isConnected)return;
-            cards[i].prepend(scene.preview(i));
-            if(++i<cards.length)requestAnimationFrame(renderRoute);
-          }
-          requestAnimationFrame(renderRoute);
-        }
+        content.innerHTML='<div class="course-head"><button data-action="observe">'+(observing?'Return to desk':'Panoramic view')+'</button><span>In orbit &nbsp; '+routes[prefs.route]+'</span></div>'+
+          '<div class="station-list">'+routes.map((name,i)=>'<button data-route="'+i+'" aria-pressed="'+(i===prefs.route)+'"><img src="./assets/flight/course-'+i+'.webp" alt=""><span>'+name+'</span></button>').join('')+
+          buttons(['settings'])+'</div><a class="map-credit" href="./assets/flight/credits.txt" target="_blank" rel="noopener">Planet maps by Solar System Scope · CC BY 4.0</a>';
       }else if(key==='pixel'||key==='mango'){
         chat(key);
       }else if(key==='games'){
         content.textContent='Opening arcade…';
         const loading=content.firstChild;
-        import('./arcade.js?v=flight').then(({arcade})=>{
+        import('./arcade.js?v=11').then(({arcade})=>{
           if(active!==key||!content.contains(loading))return;
           const release=cleanup,stop=arcade(content,scene,opponent,gameNames);
           cleanup=()=>{stop();release?.();};
@@ -582,7 +632,10 @@ export function mountDesk(projects) {
     if(action==='speed'){if(active==='typing')startPractice(true);else open('typing');}
     if(action==='close')close();
     if(action==='sound')sound();
+    if(action==='observe')observe(!observing);
+    if(action==='previous'||action==='next')travel((prefs.route+routes.length+(action==='next'?1:-1))%routes.length);
     if(action==='reset'){
+      if(observing)observe(false);
       prefs.zoom=1;scene?.reset();
       if(active==='settings'&&content.querySelector('[name=zoom]'))content.querySelector('[name=zoom]').value=1;
     }
@@ -594,6 +647,7 @@ export function mountDesk(projects) {
     if(b.matches('.play-original'))window.openGame2048();
   });
   document.addEventListener('keydown',e=>{
+    if(observing&&!active&&e.key==='Escape')return observe(false);
     if(e.key==='Escape'&&workstation&&active!=='typing'&&!panel.querySelector('#project-modal:not([hidden])')){toggleKeys(false);return;}
     if(!active||$('.modal-overlay:not([hidden]),.game-modal-overlay:not([hidden])'))return;
     if(e.key==='Escape')close();
@@ -615,7 +669,7 @@ export function mountDesk(projects) {
     root.classList.add('lite-fallback');
   }
   const watchdog=setTimeout(()=>offline('3D startup timed out'),10000);
-  import('./bridge.js?v=station').then(({bridge})=>{
+  import('./bridge.js?v=11').then(({bridge})=>{
     if(fallback)return;
     scene=bridge(canvas,prefs,(key,value)=>{
       if(key==='pad'||key==='release')return pad(value,key==='release');
@@ -629,7 +683,7 @@ export function mountDesk(projects) {
     },(key,x,y)=>{
       const tag=$('.target-tag');
       if(active)return;
-      tag.textContent=key==='keyboard'?'Keyboard · '+(monitorApp==='typing'?'Flight Typing':'Projects'):key==='typing'?'Flight Typing':key==='mango'?'VLD-01 · Chat or drag':stations[key]||({lights:'Cycle cabin lighting',jump:'Jump to next orbit'})[key]||'';
+      tag.textContent=key?.startsWith('featured-')?projects.filter(p=>p.featured)[Number(key.slice(-1))]?.title:key==='keyboard'?'Keyboard · '+(monitorApp==='typing'?'Flight Typing':'Projects'):key==='typing'?'Flight Typing':key==='mango'?'VLD-01 · Chat or drag':stations[key]||({lights:'Cycle cabin lighting',jump:'Jump to next orbit',observe:'Panoramic view'})[key]||'';
       tag.style.left=Math.max(8,Math.min(innerWidth-202,x+16))+'px';tag.style.top=Math.max(8,y-45)+'px';
     },offline,projects,gameNames,routes);
     clearTimeout(watchdog);

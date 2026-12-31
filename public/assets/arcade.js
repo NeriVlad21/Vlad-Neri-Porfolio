@@ -1,13 +1,14 @@
 
 export function arcade(host,scene,opponent,names){
   const name=opponent==='pixel'?'PIXEL':'VLD-01';
-  let cancel=()=>{},difficulty='Normal',wins=0,losses=0;
+  let togglePause,cancel=()=>{},difficulty='Normal',wins=0,losses=0;
   const ui=document.createElement('div');
   ui.className='arcade';
   host.replaceChildren(ui);
   function menu(){
     cancel();
     ui.innerHTML='<h2>'+name+' / Arcade</h2><p>Pick a game. Winner gets the last mango.</p><br><div class="game-menu">'+names.map((name,i)=>'<button data-game="'+i+'">'+name+'</button>').join('')+'</div><output></output>';
+    ui.querySelector('button').classList.add('selected');
     ui.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>i===2?window.openGame2048():start(i));
   }
   function original({detail:{type,value}}){
@@ -21,7 +22,7 @@ export function arcade(host,scene,opponent,names){
     cancel();
     const controller=new AbortController(),signal=controller.signal;
     let timeout,frame,done=false;
-    cancel=()=>{clearTimeout(timeout);cancelAnimationFrame(frame);controller.abort();};
+    cancel=()=>{togglePause=null;clearTimeout(timeout);cancelAnimationFrame(frame);controller.abort();};
     ui.innerHTML='<h2>'+names[i]+'</h2><button data-home>All games</button> <button data-new>Restart</button> '+
       (i<5?'<select aria-label="Difficulty"><option>Easy</option><option>Normal</option><option>Hard</option></select>':'')+
       '<output aria-live="polite"></output><div class="play"></div>';
@@ -91,6 +92,7 @@ export function arcade(host,scene,opponent,names){
         else say(i?'Your turn · Pick a column':'Your turn · You’re X');
         return done;
       }
+      cells[0].classList.add('selected');
       say(i?'Pick a column · You’re cyan':'You’re X · '+name+' is O');
     }else if(i===4){
       const icons=['☀','☾','★','♢','♧','⚡','✈','☄','♜','♞','☂','∞'].slice(0,easy?4:hard?12:8);
@@ -115,7 +117,7 @@ export function arcade(host,scene,opponent,names){
         say(matches+' pairs · '+turns+' moves');
         if(matches===icons.length)finish('All pairs in '+turns+' moves. Nice RAM!');
       });
-      cells.forEach(b=>b.textContent='?');say('Find matching pairs');
+      cells[0].classList.add('selected');cells.forEach(b=>b.textContent='?');say('Find matching pairs');
     }else if(i===5){
       play.innerHTML='<button>Wait for green…</button>';
       const btn=play.firstChild;
@@ -126,31 +128,99 @@ export function arcade(host,scene,opponent,names){
         finish(ready?Math.round(performance.now()-ready)+' ms. Nice reflexes!':'Too early. My circuits were still warming up.');
       };
     }else{
-      say('Drag or use ← → to dodge for 30 seconds.');
+      say('Dodge for 30 s. Drag or steer with ← →. Cyan cells recharge your shield. P or Ⅱ pauses.');
       play.innerHTML='<button>Launch</button>';
       play.firstChild.onclick=()=>{
-        play.innerHTML='<canvas width="360" height="360" aria-label="Asteroid run"></canvas>';
+        play.innerHTML='<canvas width="720" height="720" aria-label="Asteroid run"></canvas>';
         const c=play.firstChild,g=c.getContext('2d'),rocks=[],keys=new Set();
-        let x=180,last=performance.now(),time=0,next=0;
-        c.onpointerdown=c.onpointermove=e=>x=Math.max(12,Math.min(348,(e.clientX-c.getBoundingClientRect().left)*360/c.clientWidth));
+        g.scale(2,2);
+        let paused=false;
+        togglePause=()=>{
+          if(done)return;
+          paused=!paused;
+          if(paused){cancelAnimationFrame(frame);keys.clear();say('Paused · Press P or Ⅱ to resume');}
+          else{last=performance.now();frame=requestAnimationFrame(tick);}
+        };
+        let x=180,last=performance.now(),time=0,next=0,nextCell=6,shield=1,grace=0,cells=0;
+        const sky=new Image();sky.src='./assets/flight/veil.webp';
+        const stars=Array.from({length:96},()=>[Math.random()*360,Math.random()*360,Math.random()*1.5+.4]);
+        const sprites=Array.from({length:6},(_,i)=>{
+          const rock=document.createElement('canvas');rock.width=rock.height=96;
+          const a=rock.getContext('2d'),light=a.createRadialGradient(25,16,3,48,42,49);
+          light.addColorStop(0,'#ffe1bc');light.addColorStop(.5,'#9c6556');light.addColorStop(1,'#1a1325');
+          a.beginPath();
+          for(let j=0;j<15;j++){
+            const angle=j*2*Math.PI/15,r=35+9*Math.sin(j*13+i*4);
+            a.lineTo(48+Math.cos(angle)*r,48+Math.sin(angle)*r);
+          }
+          a.closePath();a.fillStyle=light;a.fill();a.strokeStyle='#ffb779';a.lineWidth=2;a.stroke();a.clip();
+          for(let j=0;j<38;j++){
+            a.fillStyle='#20172755';a.strokeStyle='#fed6a848';
+            a.beginPath();a.arc(Math.random()*96,Math.random()*96,Math.random()*9,0,7);a.fill();a.stroke();
+          }
+          return rock;
+        });
+        function steer(e){
+          const rect=c.getBoundingClientRect();
+          x=Math.max(14,Math.min(346,(e.clientX-rect.left)*360/rect.width));
+        }
+        c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);steer(e);};
+        c.onpointermove=steer;
         window.addEventListener('helm-pad',e=>keys.add(e.detail),{signal});
         window.addEventListener('helm-release',e=>keys.delete(e.detail),{signal});
-        window.addEventListener("blur",()=>keys.clear(),{signal});
+        window.addEventListener('blur',()=>keys.clear(),{signal});
+        const ship=new Path2D('M0 -19 L5 -5 L14 9 L14 13 L5 9 L3 13 L-3 13 L-5 9 L-14 13 L-14 9 L-5 -5 Z');
+        const cockpit=new Path2D('M0 -10 L3 4 L0 7 L-3 4 Z');
+        const cell=new Path2D('M0 -9 L8 0 L0 9 L-8 0 Z');
         function tick(now){
           const dt=Math.min(.05,(now-last)/1000);time+=dt;last=now;
-          if(time>=30)return finish('30 seconds! Pilot license granted.');
-          if(time>=next){rocks.push({x:Math.random()*360,y:-10});next=time+(easy?.56:hard?.21:.36);}
-          x=Math.max(12,Math.min(348,x+dt*285*(Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')))));
-          g.fillStyle='#020812';g.fillRect(0,0,360,360);
-          g.fillStyle='#90ffff';g.beginPath();g.moveTo(x,308);g.lineTo(x-11,332);g.lineTo(x+11,332);g.fill();
-          g.fillStyle='#ffb060';
-          for(const r of rocks){
-            r.y+=dt*((easy?105:hard?205:155)+time*2);
-            g.beginPath();g.arc(r.x,r.y,10,0,7);g.fill();
-            if(Math.hypot(r.x-x,r.y-322)<18)return finish(time.toFixed(1)+' s. That rock had right of way.');
+          if(time>=30)return finish('Flight complete! '+cells+' energy cells recovered.');
+          if(time>=next){
+            const power=time>=nextCell;
+            if(power)nextCell+=6;
+            rocks.push({x:12+Math.random()*336,y:-17,r:power?9:10+Math.random()*8,power,
+              sprite:sprites[Math.floor(Math.random()*sprites.length)],spin:Math.random()*4-2});
+            next=time+(easy?.56:hard?.21:.36);
           }
-          while(rocks[0]?.y>375)rocks.shift();
-          say(time.toFixed(1)+' / 30 seconds');
+          x=Math.max(14,Math.min(346,x+dt*285*(Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')))));
+          g.fillStyle='#030917';g.fillRect(0,0,360,360);
+          if(sky.naturalWidth){
+            g.globalAlpha=.46;g.drawImage(sky,-310-time*5,0,900,360);g.globalAlpha=1;
+          }
+          for(const [sx,sy,s] of stars){
+            g.fillStyle=s>1?'#c2edffaa':'#c2edff66';g.fillRect(sx,(sy+time*65*s)%360,s*.7,s*2);
+          }
+          g.save();g.translate(x,315);
+          g.shadowBlur=14;g.shadowColor='#64e8ff';g.fillStyle='#68dfff';
+          g.fillRect(-2.5,10,5,11+Math.sin(time*54)*4);
+          g.fillStyle='#eef6ff';g.fill(ship);g.fillStyle='#1477ac';g.fill(cockpit);
+          if(shield||grace>time){
+            g.strokeStyle=shield?'#66efff':'#ffbd8f';g.lineWidth=1.4;g.beginPath();g.arc(0,0,21,0,7);g.stroke();
+          }
+          g.restore();
+          for(let j=rocks.length-1;j>=0;j--){
+            const r=rocks[j];
+            r.y+=dt*((easy?105:hard?205:155)+time*2);
+            if(r.y>384){rocks.splice(j,1);continue;}
+            g.save();g.translate(r.x,r.y);g.rotate(time*r.spin);
+            if(r.power){
+              g.shadowBlur=14;g.shadowColor='#00ffc6';g.fillStyle='#63ffe7';g.fill(cell);
+            }else g.drawImage(r.sprite,-r.r,-r.r,r.r*2,r.r*2);
+            g.restore();
+            if(Math.hypot(r.x-x,r.y-315)<r.r*.86+9){
+              rocks.splice(j,1);
+              if(r.power){shield=1;cells++;}
+              else if(time>grace){
+                if(!shield)return finish(time.toFixed(1)+' seconds · Hull breached. Try a new path!');
+                shield=0;grace=time+1.1;
+              }
+            }
+          }
+          g.fillStyle='#65ecff';g.fillRect(0,0,360*time/30,3);
+          g.font='bold 12px monospace';g.fillStyle='#edffff';g.fillText(shield?'SHIELD ON':'SHIELD OFF',12,23);
+          g.fillText('CELLS  '+cells,280,23);
+          const clock=Math.ceil(30-time)+' seconds left';
+          if(out.textContent!==clock)say(clock);
           frame=requestAnimationFrame(tick);
         }
         tick(last);
@@ -177,6 +247,16 @@ export function arcade(host,scene,opponent,names){
       return;
     }
     if(key==='Back'){menu();return;}
+    if(key==='Pause'){
+      if(togglePause)togglePause();
+      else if(ui.querySelector('.game-menu'))ui.querySelector('[data-game="3"]').click();
+      else if(ui.querySelector('select')){
+        const level=ui.querySelector('select');
+        level.selectedIndex=(level.selectedIndex+1)%level.options.length;
+        level.onchange();
+      }
+      return;
+    }
     if(key==='Restart'){ui.querySelector('[data-new]')?.click();return;}
     const cells=[...ui.querySelectorAll('.game-menu button,.board button,.play button')];
     if(!cells.length)return;

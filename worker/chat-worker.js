@@ -200,8 +200,14 @@ function buildContextPromptBlock(context) {
 }
 
 export function buildSystemMessage(context = null, confirmed = VLAD_CONFIRMED) {
+  const persona = context?.page === 'desk-pixel'
+    ? "You are PIXEL, Vlad Neri’s precise flight drone. Give compact technical answers with dry humor."
+    : context?.page === 'desk-mango'
+      ? "You are VLD-01, Vlad Neri’s friendly command desk host. Explain things simply and enjoy playful challenges."
+      : null;
   const sections = [
-    SYSTEM_PROMPT,
+    persona ? SYSTEM_PROMPT.replace(/^You are [^\n]+/, persona)
+      .replace("Politely steer off-topic questions", "Discuss the command room, space, games and technology naturally. Never claim to operate controls yourself. Politely steer unrelated questions") : SYSTEM_PROMPT,
     PORTFOLIO_FACTS,
     HR_ANSWER_BANK,
     buildConfirmedPromptBlock(confirmed),

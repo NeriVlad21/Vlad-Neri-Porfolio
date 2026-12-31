@@ -1,0 +1,12 @@
+Planet maps by Solar System Scope (INOVE)
+https://www.solarsystemscope.com/textures/
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+The original 2K Earth day, night and cloud maps, Moon, Mars, Jupiter, Saturn
+and Saturn ring alpha files are used with real-time shading and compositing.
+The rendered views are artistic interpretations. Positions, timing and scale
+are illustrative.
+
+Veil nebula background generated for this project with OpenAI image generation.
+Spacecraft, instrument and crew models authored for VLAD.OS in Three.js.

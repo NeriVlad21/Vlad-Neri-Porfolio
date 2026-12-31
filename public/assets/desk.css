@@ -521,3 +521,68 @@ body:has(#portfolio-choice[open]) { overflow:hidden }
   #portfolio-choice button { padding-bottom:8px }
   #choice-note { margin-top:10px; font-size:12px }
 }
+/* VLAD.OS V11 */
+#bridge .insignia small{letter-spacing:.17em;color:#c2e4f2}
+#bridge .insignia svg{filter:drop-shadow(0 2px 9px #79d9ff50)}
+#bridge .flight-bar{background:linear-gradient(#030713bd,transparent)}
+#bridge .flight-foot nav,#bridge .tools,#bridge button.route,#bridge .telemetry{
+  background:linear-gradient(165deg,#1a2631e8,#050b12e8);
+  border-color:#b9d9f33b;box-shadow:0 6px 30px #0007,inset 0 1px #ebf9ff12;
+}
+#bridge .tools [aria-pressed=true],#bridge .flight-foot nav button:last-child{background:#8bdaff25;color:#c2efff}
+#bridge .route svg{color:#ffc88c}
+#bridge .observation,#bridge.observing .flight-foot nav,#bridge.observing .bay-selector,
+#bridge.lite-fallback [data-action=observe]{display:none}
+#bridge.observing:not(.engaged) .observation{
+  display:flex;align-items:center;position:absolute;bottom:calc(2vw + env(safe-area-inset-bottom));
+  left:50%;transform:translateX(-50%);background:#060e19de;border:1px solid #d4f2ff59;border-radius:28px;padding:4px;
+  z-index:1;white-space:nowrap;
+}
+#bridge .observation button,#bridge .course-head button{
+  color:#d2f3ff;background:none;font:600 13px 'Plus Jakarta Sans',Arial,sans-serif;
+  padding:0 14px;min-height:43px;min-width:43px;border-radius:28px;cursor:pointer;border:0;
+}
+#bridge .observation button:not([data-action=observe]){font:26px Arial}
+#bridge .observation button:hover,#bridge .course-head button{background:#62b7dd26}
+#bridge .crew-link,#bridge .course-head{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+}
+#bridge .crew-link label{font-size:12px;cursor:pointer;color:#e0eefb}
+#bridge .crew-link input{accent-color:#82e2fc;vertical-align:middle}
+#bridge .course-head{max-width:1000px;margin:0 auto 1.2em;font:12px monospace;color:#ffc98b}
+#bridge .course-head button{border:1px solid #73c4d766}
+#bridge [data-device=navigation] .terminal-box{background:radial-gradient(ellipse at 35% 0,#142538,#050912 85%)}
+#bridge [data-device=navigation] button[data-route]{
+  position:relative;background:#070b10;padding:0;display:block;border-radius:8px;
+  text-align:left;text-indent:0;isolation:isolate;border-color:#a6bed34d;
+}
+#bridge [data-device=navigation] button[data-route] img{width:100%;aspect-ratio:2;display:block;object-fit:cover}
+#bridge [data-device=navigation] button[data-route] span{
+  display:block;font-size:clamp(12px,1.7cqw,16px);color:white;padding:9px 12px;
+  background:linear-gradient(90deg,#172636,#0d1723);
+}
+#bridge [data-device=navigation] button[data-route]:is(:hover,:focus-visible,[aria-pressed=true]){border-color:#b3e5f8}
+#bridge [data-device=navigation] button[data-route][aria-pressed=true] span{color:#a0eeff;background:#174055}
+#bridge .map-credit{display:block;text-align:center;margin-top:22px;color:#b0c4d5;font:12px/1.6 Arial}
+#bridge .on-screen[data-device=pixel] .terminal-box{background:linear-gradient(125deg,#101e2d,#080f1c)}
+#bridge .on-screen[data-device=mango] .terminal-box{background:linear-gradient(125deg,#31251d,#0c1623 66%)}
+#bridge [data-device=mango] .dialogue p:not(.outgoing){background:#392d24;border-color:#ffba73}
+#bridge [data-device=games] .terminal-box{background:linear-gradient(140deg,#241939,#0d1626 60%,#102f38)}
+#bridge .arcade .game-menu button{min-height:56px;background:linear-gradient(140deg,#253552,#112333);border-color:#6caac358}
+#bridge .arcade .game-menu button[data-game="3"]{background:linear-gradient(90deg,#090d1eef,#141d3a6b),url('./flight/veil.webp') center/cover}
+#bridge .arcade .game-menu button:hover{border-color:#ffca84}
+#bridge .arcade .board button[data-bot]{text-shadow:0 0 12px currentColor;box-shadow:inset 0 -3px 9px #0005}
+#bridge .arcade .play canvas{border-radius:10px;border:1px solid #adc5ff73}
+@media(max-width:510px){
+ #bridge .tools a{font-size:0}
+ #bridge .tools a::before{content:'Classic ↗';font-size:11px}
+ #bridge .tools :is(button,a){padding:4px;min-width:33px}
+ #bridge .tools{gap:0}
+ #bridge .flight-bar{gap:3px}
+ #bridge .observation{margin-bottom:18px}
+ #bridge .insignia{white-space:nowrap}
+}
+@media(max-width:350px){
+ #bridge .insignia small{letter-spacing:.04em}
+ #bridge .tools :is(button,a){min-width:28px;padding:3px}
+}
