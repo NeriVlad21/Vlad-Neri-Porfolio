@@ -15,8 +15,8 @@ const notes=[
   'Look for spiral arms around the bright nucleus.'
 ];
 const gestures=[
-  [/dance|groove|spin/,'dance'],[/wave|salute/,'wave'],[/patrol|resume|roam/,'patrol'],
-  [/\b(left|port)\b/,'left'],[/\b(right|starboard)\b/,'right'],[/dock|charge|home/,'dock']
+  [/\b(dance|groove|spin)\b/,'dance'],[/\b(wave|salute)\b/,'wave'],[/\b(patrol|roam|resume (patrol|rounds))\b/,'patrol'],
+  [/\b(left|port)\b/,'left'],[/\b(right|starboard)\b/,'right'],[/\b(dock|recharge|charge|home)\b/,'dock']
 ];
 
 export function interpret(q,m,{key,stations,routes,scene,prefs,apps,projects,orders,travel,observe,answer}){
@@ -25,14 +25,17 @@ export function interpret(q,m,{key,stations,routes,scene,prefs,apps,projects,ord
   const proposal=m.proposal;
   delete m.proposal;
   if(yes&&proposal)return answer(proposal);
-  if(yes&&m.offer){
-    const command=({show_projects:'projects',open_project:'projects',open_tech:'skills',open_certs:'certificates',open_contact:'contact',open_resume:'profile',open_about:'profile',open_game:'2048'})[m.offer.type];
-    m.offer=null;
+  const offer=m.offer;
+  m.offer=null;
+  if(yes&&offer){
+    const command=({show_projects:'projects',open_project:'projects',open_tech:'skills',open_certs:'certificates',open_contact:'contact',open_resume:'profile',open_about:'profile',open_game:'2048',tell_joke:'joke'})[offer.type];
     if(command)return answer('open '+command);
   }
-  if(/\b(rock|paper|scissors)\b/.test(q)){
+  const challenge=/\brock[\s,/-]+paper\b|\bplay (?:a game of )?(?:rock|rps)\b/.test(q);
+  if(challenge||
+     /^(?:(?:i )?(?:choose|pick|throw|play|go with) )?(rock|paper|scissors)[.!?]*$/.test(q)){
     const choices=['rock','paper','scissors'];
-    if(!m.match||/rock.?paper/.test(q)){
+    if(!m.match||challenge){
       m.match=[0,0];
       return 'First to three. Choose rock, paper or scissors.';
     }
@@ -45,15 +48,17 @@ export function interpret(q,m,{key,stations,routes,scene,prefs,apps,projects,ord
     return 'I chose '+choices[bot]+'. '+(draw?'Draw.':win?'You win this round.':'My point.')+' You '+you+' – '+me+' '+stations[key]+(end?(you>me?' · You won!':' · Match to me!'):' · Again?');
   }
   const route=destinations.findIndex(r=>r.test(q));
-  const fly=/\b(jump|travel|go|take|fly|set|warp|visit|switch|head|bring|plot|navigate|cruise|show|explore|orbit)\b/.test(q);
+  const fly=/\b(jump|travel|go|take|fly|set|warp|visit|switch|head|bring|plot|navigate|cruise|show|explore|orbit|transport|launch|land)\b/.test(q);
+  const question=/^(?:please )?(?:how|why|what|when|where|which|is|does|do|would it|tell me|explain|describe)\b/.test(q);
   const there=route<0&&/there|that one|that planet|that destination/.test(q)?m.course:route;
-  if(there>=0&&fly&&!/how (do|can|would)|what (if|happens)/.test(q)){
+  if(there>=0&&fly&&!question&&!/play|game/.test(q)){
     if(!scene)return 'Navigation needs the 3D desk.';
     m.course=there;
     travel(there);
     return (mango?'Buckle up! ':'Course locked. ')+routes[there]+'.';
   }
   if(route>=0&&!/play|game/.test(q)){
+    if(m.online&&question)return null;
     m.course=route;m.proposal='fly there';
     return routes[route]+' · '+notes[route]+' Shall I set a course?';
   }
@@ -64,7 +69,7 @@ export function interpret(q,m,{key,stations,routes,scene,prefs,apps,projects,ord
     m.course=(prefs.route+1)%routes.length;
     travel(m.course);return 'Next stop, '+routes[m.course]+'.';
   }
-  if(/\b(lights?|lighting|dim|bright|night mode|day mode|amber|darker|warmer|daylight)\b/.test(q)&&scene&&!/what|how do/.test(q)){
+  if(/\b(lights?|lighting|dim|bright|night mode|day mode|amber|darker|warmer|daylight)\b/.test(q)&&scene&&!question){
     const mode=/night|dim|dark|off|lower/.test(q)?'Night':/warm|amber|orange|gold/.test(q)?'Amber':
       /bright|day|white|on\b|restore|normal/.test(q)?'Daylight':null;
     if(!mode)return 'Try “dim the lights”, “warm lighting” or “daylight”.';
@@ -74,7 +79,7 @@ export function interpret(q,m,{key,stations,routes,scene,prefs,apps,projects,ord
   const who=/pixel/.test(q)?'pixel':/vld|mango/.test(q)?'mango':/\b(it|them|him|her)\b/.test(q)?m.unit||key:key;
   const move=/\b(move|hover|scan|inspect|stand|park|sit|float|go|head|fly|stay|come|send|position)\b/.test(q);
   const target=/keyboard|keys/.test(q)?'settings':apps.find(([test,id])=>!['mango','pixel'].includes(id)&&test.test(q))?.[1];
-  if(move&&target&&scene&&!/open|launch|show|go to (projects|contact|games|settings)/.test(q)){
+  if(move&&target&&scene&&!question&&!/open|launch|show|(?:go|take me) to /.test(q)){
     scene.command(who,'at:'+target);m.unit=who;
     return stations[who]+' moving to '+(target==='settings'?'the keyboard':stations[target])+'.';
   }
@@ -84,14 +89,15 @@ export function interpret(q,m,{key,stations,routes,scene,prefs,apps,projects,ord
       ({manual:'at the spot you picked',left:'on the port side',right:'on the starboard side',patrol:'on patrol',dock:'at the charging dock'})[place])+'.';
   }
   const intent=gestures.find(([test])=>test.test(q))?.[1];
-  if(intent&&!/open|show|play|launch|right now|all right|right\?/.test(q)){
+  const direct=move||/^(?:(?:hey |please |can you |could you |both |pixel |mango |vld-?01 |go |turn |return |back |to the )+)?(?:left|right|port|starboard|home|charge)\b/.test(q);
+  if(intent&&!question&&(direct||!['left','right','dock'].includes(intent)||/\b(dock|recharge)\b/.test(q))&&!/open|show|play|launch|right now|all right|right\?/.test(q)){
     m.unit=who;
     scene?.command(who,intent);
     if(/both|together/.test(q))scene?.command(who==='pixel'?'mango':'pixel',intent);
     return who===key?orders[intent]:stations[who]+' received your order to '+intent+'.';
   }
   const rank=/\b(first|second|third|last|next|another)\b/.exec(q)?.[1];
-  if(m.list?.length&&rank){
+  if(m.list?.length&&rank&&(/\b(one|project|build|item|open|show|about|another)\b/.test(q)||q.replace(/[.!?]/g,'')===rank)){
     const n=({first:0,second:1,third:2,last:m.list.length-1})[rank]??(m.cursor+1)%m.list.length;
     const chosen=m.list[n];
     if(!chosen)return 'I found only '+m.list.length+' in this group.';

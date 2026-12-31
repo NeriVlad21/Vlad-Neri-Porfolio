@@ -76,7 +76,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.addEventListener('hashchange', () => {
       if (location.hash && document.getElementById(location.hash.slice(1))) location.reload();
     });
-    import('./desk.js?v=12').then(m => m.mountDesk(PROJECTS)).catch(error => {
+    import('./desk.js?v=13').then(m => m.mountDesk(PROJECTS)).catch(error => {
       console.error(error);
       location.replace('?classic');
     });
@@ -1992,7 +1992,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   };
 
-  const renderBoard = () => {
+  let consoleRenderer;
+  const renderBoard = (direction) => {
+    if (consoleRenderer) return consoleRenderer(board.flat(), score, direction);
     if (!gridEl || !scoreEl) return;
     gridEl.innerHTML = '';
     scoreEl.textContent = String(score);
@@ -2017,7 +2019,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     spawnTile();
     spawnTile();
     renderBoard();
-    if (gameModal && !gameModal.hidden) {
+    if (consoleRenderer || (gameModal && !gameModal.hidden)) {
       emitGame2048Event('start', 0);
     }
   };
@@ -2028,7 +2030,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     board = res.board;
     score += res.gained;
     spawnTile();
-    renderBoard();
+    renderBoard(dir);
 
     let maxTile = 0;
     for (let r = 0; r < 4; r++) {
@@ -2078,6 +2080,19 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.openGame2048 = openGame2048;
   window.__vladMascotBridge = {
     openGame2048,
+    // The handheld uses the same scoring, spawn rules and milestone events as Classic.
+    mount2048(render) {
+      consoleRenderer = render;
+      initGame();
+      emitGame2048Visibility(true);
+      return {
+        move: handleMove,
+        close() {
+          consoleRenderer = null;
+          emitGame2048Visibility(false);
+        },
+      };
+    },
     openProject: (projectId) => {
       if (!projectModal) return false;
       openProjectModal(projectId);

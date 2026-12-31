@@ -1,8 +1,8 @@
-import {interpret} from './crew.js?v=12';
+import {interpret} from './crew.js?v=13';
 import {courses} from './orbit.js?v=11';
 import {fetchWorkerTurn} from './mascot.js';
 
-const gameNames=['Tic-Tac-Toe','Connect Four','2048','Asteroid run','Memory','Reaction time'];
+const gameNames=['Tic-Tac-Toe','Connect Four','2048','Asteroid Run','Memory','Reaction Time'];
 const stations = {
   projects:'Projects', 'tech-stack':'Tech stack', profile:'About Vlad', education:'Data vault',
   contact:'Contact', experience:'Media & experience', games:'Arcade', navigation:'Navigation',
@@ -63,7 +63,7 @@ export function mountDesk(projects) {
       e.preventDefault();button.setPointerCapture(e.pointerId);pad(key);
     };
     button.onlostpointercapture=()=>pad(key,true);
-    button.onclick=e=>{if(!e.detail)pad(key);};
+    button.onclick=e=>{if(!e.detail){pad(key);pad(key,true);}};
     padBar.append(button);
   }
   panel.append(padBar);
@@ -99,10 +99,10 @@ export function mountDesk(projects) {
     if(prefs.sound) audio.resume(); else audio.suspend();
     root.querySelectorAll('[data-action=sound]').forEach(b=>b.setAttribute('aria-pressed',prefs.sound));
   }
-  function chirp(){
+  function chirp(from=420,to=880){
     if(!prefs.sound)return;
     const o=audio.createOscillator(), gain=audio.createGain(), now=audio.currentTime;
-    o.frequency.value=420; o.frequency.exponentialRampToValueAtTime(880,now+.1);
+    o.frequency.value=from; o.frequency.exponentialRampToValueAtTime(to,now+.1);
     gain.gain.value=.045; gain.gain.exponentialRampToValueAtTime(.0001,now+.16);
     o.connect(gain).connect(audio.destination); o.start(); o.stop(now+.17);
   }
@@ -166,7 +166,8 @@ export function mountDesk(projects) {
     }
     if(e.type==='keydown')scene?.press(e.key);
     if(active!=='games'||e.target.closest?.('input,textarea,select,[contenteditable]'))return;
-    if(e.target.closest?.('button')&&['Enter',' '].includes(e.key)&&e.target.matches(':focus-visible'))return;
+    if(e.target.closest?.('button')&&['Enter',' '].includes(e.key)&&e.target.matches(':focus-visible')&&
+       !e.target.matches('.terminal-top [data-action=close],.arcade .selected,.arcade .react'))return;
     const key=mapKey(e.key.length===1?e.key.toLowerCase():e.key);
     if(!key)return;
     e.preventDefault();e.stopPropagation();
@@ -386,9 +387,9 @@ export function mountDesk(projects) {
         scene?.command(key,'wave');
         return mango?'Fully charged. PIXEL has stopped vacuuming my snacks, so things are looking up. How about you?':'Running smoothly. I found three bugs and one mango peel.';
       }
-      if(/who are you|are you (real|ai)|what can you do|^help/.test(q)){
+      if(/who are you|introduce yourself|your name|are you (real|ai)|what can you do|^help/.test(q)){
         scene?.command(key,'wave');
-        return 'I’m '+stations[key]+', your shipboard guide. Try “open skills”, “play memory”, “fly to the Moon” or ask about any project.';
+        return mango?'I’m VLD-01, Vlad’s desk host. I can show you his builds or play Connect Four. Winner gets the last mango.':'PIXEL here. Flight drone, systems guide and occasional arcade rival. Try “fly to the Moon” or “play asteroid run”.';
       }
       if(/where are we|current (orbit|location)|where am i/.test(q))return 'We’re in '+routes[prefs.route]+'. Try “fly to Saturn”.';
       if(/joke|make me laugh/.test(q)){
@@ -440,9 +441,9 @@ export function mountDesk(projects) {
       if(/skill|stack|tool/.test(q))return 'Python for machine learning, Kotlin for Android and React for the web. The left monitor links tools to projects.';
       if(/video|tide|edit/.test(q))return 'Vlad edits Facebook videos and ads and runs TenthTide Vibes with 2.5K subscribers. Try the media tablet.';
       if(/contact|email|hire/.test(q))return 'Use the phone or email mereziko@gmail.com.';
-      if(/about|vlad|school|career|background|resume|résumé/.test(q))return 'Vlad studies Computer Science at PHINMA UPang College of Urdaneta. He builds apps, reviews AI datasets and edits videos. Download his résumé at the projector.';
+      if(/about vlad|who is vlad|school|career|background|resume|résumé/.test(q)||(!memory.online&&/vlad/.test(q)))return 'Vlad studies Computer Science at PHINMA UPang College of Urdaneta. He builds apps, reviews AI datasets and edits videos. Download his résumé at the projector.';
       if(/^(work|builds?)\W*$/.test(q))return answer('featured');
-      if(/^(hi|hello|hey)\b/.test(q))return mango?'Hey! Saving a mango for you.':'Signal locked. Welcome aboard.';
+      if(/^(hi|hello|hey)[.!? ]*$/.test(q))return mango?'Hey! Saving a mango for you.':'Signal locked. Welcome aboard.';
       if(/secret|joke|diagnostic/.test(q))return replies[index++%replies.length];
       scene?.command(key,'listen');
       return null;
@@ -459,13 +460,13 @@ export function mountDesk(projects) {
       const turns=memory.turns||[];
       if(memory.online)status.textContent=stations[key]+'   /   Thinking…';
       const result=await fetchWorkerTurn(text,turns,{
-        ...(memory.online?{}:{apiUrl:''}),timeoutMs:6500,
+        ...(memory.online?{}:{apiUrl:''}),timeoutMs:8000,
         context:{page:'desk-'+key,lastTopic:topics[key]?.title||routes[prefs.route],pendingOffer:memory.offer}
       });
       if(run!==pending||!form.isConnected)return;
       status.textContent=standby;
       const line=result.reply.replace(/^\s*\*[^*]+\*\s*(Translation:\s*)?/i,'').replace(/\bVLD-1\b/g,stations[key]);
-      if(memory.online){
+      if(memory.online&&result.source==='api'){
         memory.turns=[...turns,{role:'user',content:text},{role:'assistant',content:line.slice(0,300)}].slice(-8);
       }
       memory.offer=result.pendingOffer;
@@ -544,9 +545,9 @@ export function mountDesk(projects) {
       }else if(key==='games'){
         content.textContent='Opening arcade…';
         const loading=content.firstChild;
-        import('./arcade.js?v=11').then(({arcade})=>{
+        import('./arcade.js?v=13').then(({arcade})=>{
           if(active!==key||!content.contains(loading))return;
-          const release=cleanup,stop=arcade(content,scene,opponent,gameNames);
+          const release=cleanup,stop=arcade(content,scene,opponent,gameNames,{prefs,chirp,sound});
           cleanup=()=>{stop();release?.();};
           if(request.game>=0)content.querySelector('[data-game="'+request.game+'"]')?.click();
         }).catch(()=>{if(active===key)content.innerHTML='<button class="play-original">Play 2048</button>';});
@@ -666,7 +667,7 @@ export function mountDesk(projects) {
     root.classList.add('lite-fallback');
   }
   const watchdog=setTimeout(()=>offline('3D startup timed out'),10000);
-  import('./bridge.js?v=12').then(({bridge})=>{
+  import('./bridge.js?v=13').then(({bridge})=>{
     if(fallback)return;
     scene=bridge(canvas,prefs,(key,value)=>{
       if(key==='pad'||key==='release')return pad(value,key==='release');

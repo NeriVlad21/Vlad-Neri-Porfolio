@@ -1,0 +1,173 @@
+/* Gameplay is sized from the console's projected LCD, independent of render resolution. */
+#bridge #terminal[data-device=games] .terminal-box{background:radial-gradient(ellipse at 55% 0,#1b304a,#080e1d 70%)}
+#bridge #terminal[data-device=games]:not(.on-screen) .terminal-box{height:86dvh}
+#bridge #terminal[data-device=games] .terminal-top{gap:3px;min-height:0;padding:3px 1.5%;background:#080f1e}
+#bridge #terminal[data-device=games] .terminal-top button{min-height:34px;padding:5px 9px;font-size:12px;white-space:nowrap}
+#bridge #terminal[data-device=games] .terminal-top strong{font-size:13px;font-weight:650}
+#bridge #terminal[data-device=games] .terminal-top strong::before{content:"A Select   ·   B Back   /   "}
+#bridge #terminal[data-device=games] .terminal-top .game-sound{border:1px solid #aac9ff44;color:#b3ddfa}
+#bridge #terminal[data-device=games] .readout{container:console / size;flex:1 1 0;overflow:hidden;padding:0;touch-action:manipulation}
+#bridge #terminal .arcade{
+  height:100%;width:100%;max-width:none;padding:clamp(5px,3cqmin,22px);margin:0;
+  text-align:left;line-height:1.25;color:#f2f6ff;box-sizing:border-box;isolation:isolate;position:relative;
+  user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent
+}
+#bridge #terminal .arcade :is(button,select){touch-action:manipulation;min-width:0;min-height:0;transition:border-color .16s,background-color .16s}
+#bridge #terminal .arcade button:focus-visible{outline:2px solid white;outline-offset:1px}
+#bridge #terminal .arcade button:disabled{opacity:.6}
+#bridge #terminal .arcade .library{display:grid;height:100%;grid-template-rows:minmax(0,1fr) auto;gap:2cqmin}
+#bridge #terminal .arcade .covers{display:grid;grid-template:repeat(2,minmax(0,1fr))/repeat(3,minmax(0,1fr));gap:2.3cqmin}
+#bridge #terminal .arcade [data-game]{container-type:size}
+#bridge #terminal .arcade :is([data-game],.launch){
+  padding:0;position:relative;overflow:hidden;isolation:isolate;justify-content:flex-start;align-items:flex-end;
+  background:#101831;border:1px solid #8aa8dc55;border-radius:clamp(8px,3cqmin,17px);
+  box-shadow:0 4px 10px #0007;outline:none
+}
+#bridge #terminal .arcade .cover{
+  position:absolute;inset:0;display:block;background-image:url(./flight/arcade.webp);
+  background-size:200% 300%;background-position:var(--x) var(--y);transform:scale(1.018);
+  transition:transform .45s cubic-bezier(.22,.7,.18,1);z-index:-2;pointer-events:none
+}
+#bridge #terminal .arcade :is([data-game],.launch)::after{
+  content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#020612 0%,#020617bd 15%,transparent 51%);pointer-events:none
+}
+#bridge #terminal .arcade [data-game] .cover{inset:0 auto 0 50%;width:max(100%,133cqh);translate:-50% 0}
+#bridge #terminal .arcade [data-game] strong{padding:4% 6%;font-size:clamp(13px,min(10cqw,12cqh),24px);letter-spacing:-.035em;text-shadow:0 2px 6px #000}
+#bridge #terminal .arcade [data-game].selected{
+  border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 20px color-mix(in srgb,var(--accent) 28%,transparent)
+}
+#bridge #terminal .arcade [data-game].selected .cover{transform:scale(1.095)}
+#bridge #terminal .arcade [data-game].selected strong{color:var(--accent)}
+#bridge #terminal .arcade .preview{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:clamp(12px,3.6cqmin,17px);color:#c9dbf7}
+#bridge #terminal .arcade .preview b{color:var(--accent);white-space:nowrap}
+#bridge #terminal .arcade .session{display:grid;grid-template-columns:37% minmax(0,1fr);height:100%;gap:2.5cqmin}
+#bridge #terminal .arcade .session::before{
+  content:'';position:absolute;inset:0;background:url(./flight/arcade.webp) var(--x) var(--y)/200% 300%;
+  z-index:-1;filter:blur(9px);opacity:.14
+}
+#bridge #terminal .arcade .score-panel{display:flex;flex-direction:column;justify-content:center;gap:clamp(4px,2.7cqh,17px);padding-left:2cqw;min-width:0}
+#bridge #terminal .arcade h2{margin:0;font:750 clamp(17px,min(4.6cqw,8.6cqh),36px)/1.1 'Plus Jakarta Sans',Arial,sans-serif;letter-spacing:-.05em;color:white}
+#bridge #terminal .arcade .tally{color:var(--accent);font-size:clamp(12px,min(2.5cqw,5cqh),23px);font-weight:700;font-variant-numeric:tabular-nums}
+#bridge #terminal .arcade .tally small{display:inline-block;color:#fe9de3}
+#bridge #terminal .arcade output{margin:0;font-size:clamp(12px,min(2.3cqw,4.6cqh),18px);color:#d4e4ff;line-height:1.36;min-height:2.72em}
+#bridge #terminal .arcade .game-tools{display:flex;gap:5px}
+#bridge #terminal .arcade :is(select,.game-tools button,.resume){
+  color:white;border:1px solid #9dc9ff4a;background:#162942;border-radius:9px;min-height:clamp(32px,10cqh,45px);
+  font:600 clamp(12px,3.6cqmin,16px)/1.1 Arial;padding:5px 9px;cursor:pointer
+}
+#bridge #terminal .arcade select{font-family:inherit;font-size:14px;max-width:176px;color-scheme:dark}
+#bridge #terminal .arcade .game-tools button{font-size:clamp(12px,3.6cqmin,16px);white-space:nowrap}
+#bridge #terminal .arcade .game-tools button:not([data-home]){font-size:17px;min-width:35px}
+#bridge #terminal .arcade .game-tools button:is(:hover,:active){background:#264968}
+#bridge #terminal .arcade .stage{container:stage / size;min-width:0;min-height:0;display:grid;place-items:center;position:relative}
+#bridge #terminal .arcade .arena{width:min(98cqw,98cqh);aspect-ratio:1;position:relative;box-sizing:border-box}
+#bridge #terminal .arcade .resume{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);background:#c8f6ff;color:#081928;padding:10px 17px;white-space:nowrap}
+#bridge #terminal .arcade.paused .arena{filter:blur(6px);opacity:.36}
+#bridge #terminal .arcade.paused .arena *{animation-play-state:paused}
+#bridge #terminal .arcade .matrix,#bridge #terminal .arcade .tiles{
+  display:grid;grid-template:repeat(var(--rows,4),1fr)/repeat(var(--cols,4),1fr);gap:1.6cqmin;
+  padding:2.6cqmin;border-radius:5cqmin;border:1px solid #89c8ff76;
+  background:linear-gradient(145deg,#335573,#122540 37%,#081423 80%,#233854);
+  box-shadow:inset 0 1px 2px #e4fbff99,inset 0 -4px 4px #06101c,0 8px 24px #0007
+}
+#bridge #terminal .arcade .matrix button,#bridge #terminal .arcade .tiles>div{
+  display:grid;place-items:center;position:relative;min-width:0;min-height:0;
+  border:1px solid #9cdfff29;border-radius:2.8cqmin;padding:0;background:#041023bb;
+  box-shadow:inset 0 4px 8px #000b,0 1px 1px #92dbff70;outline:none;touch-action:manipulation
+}
+#bridge #terminal .arcade .matrix button.selected{outline:2px solid var(--accent);outline-offset:-2px;background:#345d7877}
+#bridge #terminal .arcade .matrix button:hover{border-color:#ddfdff}
+#bridge #terminal .arcade .matrix i{display:block}
+#bridge #terminal .arcade .matrix :is(.circle,.cross){
+  inset:17.5%;position:absolute;animation:mark-in .28s both;filter:drop-shadow(0 0 2cqmin #22beff)
+}
+#bridge #terminal .arcade .cross:before,#bridge #terminal .arcade .cross:after{
+  content:'';position:absolute;inset:39% -4%;border-radius:25%;background:linear-gradient(#fff,#7cf3ff 20%,#008acb 78%,#62edff);
+  transform:rotate(45deg);box-shadow:0 1px 2px #fff9
+}
+#bridge #terminal .arcade .cross:after{transform:rotate(-45deg)}
+#bridge #terminal .arcade .matrix .circle{
+  border-radius:50%;background:conic-gradient(#ff8f00,#fff4b2,#ffac24,#ff6d00,#fff1a8,#ff8f00);
+  box-shadow:inset 0 0 0 1px #ffe7a1,0 0 3cqmin #ff8d0099;filter:drop-shadow(0 0 1cqmin #ff7300)
+}
+#bridge #terminal .arcade .circle:after{content:'';position:absolute;inset:22%;background:#161e2d;box-shadow:inset 0 0 2cqmin #ff7e00;border-radius:50%}
+#bridge #terminal .arcade[data-title="1"] .matrix{width:min(99cqw,114cqh);aspect-ratio:7/6;gap:1cqmin;overflow:hidden;padding:2cqmin}
+#bridge #terminal .arcade[data-title="1"] .matrix button{border-radius:50%;box-shadow:inset 0 1.2cqmin 1.8cqmin #000,0 1px 1px #8fcaff}
+#bridge #terminal .arcade .token{
+  inset:3%;border-radius:50%;background:radial-gradient(circle at 32% 22%,#fff4db,#ff6962 13%,#e31711 42%,#75050f 72%,#ef4558);
+  box-shadow:inset 0 0 0 .45cqmin #ffefb888,0 .65cqmin .8cqmin #0009;position:absolute;
+  animation:drop-in .39s both;z-index:1
+}
+#bridge #terminal .arcade [data-bot=true] .token{background:radial-gradient(circle at 30% 22%,#fffde8,#ffdc59 15%,#ff9f12 50%,#9a4d01 78%,#ffda64)}
+#bridge #terminal .arcade .token:after{content:'';position:absolute;inset:13%;border-radius:50%;box-shadow:inset 0 1px 2px #240c03cc,0 1px 1px #fff8}
+#bridge #terminal .arcade .matrix button.winner{animation:win-ring .68s .39s 4 alternate forwards;border-color:white}
+@keyframes mark-in{from{opacity:0;transform:scale(.25) rotate(-30deg)}70%{transform:scale(1.12)}}
+@keyframes drop-in{0%{transform:translateY(var(--drop));animation-timing-function:ease-in}72%{transform:translateY(0)}85%{transform:translateY(-16%)}100%{transform:translateY(0)}}
+@keyframes win-ring{from{box-shadow:inset 0 0 2cqmin #48ffd6}to{box-shadow:0 0 4cqmin #90ffbb,inset 0 0 4cqmin #58ffcb}}
+#bridge #terminal .arcade .tiles{touch-action:none;background:linear-gradient(120deg,#2b1449,#101232 60%,#371742);border-color:#b976ff}
+#bridge #terminal .arcade .tiles b{
+  position:absolute;inset:0;display:grid;place-items:center;border-radius:2.7cqmin;z-index:1;
+  color:hsl(var(--hue) 100% 81%);border:1px solid currentColor;
+  background:linear-gradient(145deg,hsl(var(--hue) 85% 31%),#100e29 70%);
+  font:bold 9cqmin/1 Arial;text-shadow:0 0 2cqmin hsl(var(--hue) 100% 51%);
+  box-shadow:0 0 2cqmin hsl(var(--hue) 92% 45%/.62),inset 0 -1cqmin 1cqmin hsl(var(--hue) 89% 25%)
+}
+#bridge #terminal .arcade .tiles b[data-digits="3"]{font-size:7.4cqmin}
+#bridge #terminal .arcade .tiles b:is([data-digits="4"],[data-digits="5"]){font-size:5.5cqmin}
+#bridge #terminal .arcade .tiles.victory{animation:win-ring .55s 5 alternate}
+#bridge #terminal .arcade[data-title="4"] .matrix{
+  width:min(99cqw,calc(98cqh * var(--cols) / var(--rows)));aspect-ratio:var(--cols)/var(--rows);
+  box-shadow:none;padding:0;background:none;border:none
+}
+#bridge #terminal .arcade[data-title="4"] .matrix button{perspective:450px;background:none;box-shadow:none}
+#bridge #terminal .arcade .card{position:absolute;inset:2px;transform-style:preserve-3d;transition:transform .35s}
+#bridge #terminal .arcade .card :is(i,b){
+  position:absolute;inset:0;border-radius:2cqmin;backface-visibility:hidden;
+  border:1px solid #82dfff88;background:radial-gradient(ellipse at 28% 8%,#207493,#122b50 53%,#2c1a53);
+  box-shadow:inset 0 1px 2px #beecff8a,0 2px 2px #000a
+}
+#bridge #terminal .arcade .card i:before,#bridge #terminal .arcade .card i:after{content:'';position:absolute;inset:26%;border-radius:50%;background:linear-gradient(130deg,#deffff,#69bccc 40%,#242751 75%);box-shadow:0 0 2cqmin #76c9f155}
+#bridge #terminal .arcade .card i:after{inset:42% 13%;background:none;transform:rotate(-32deg);border-bottom:2px solid #b4fcff}
+#bridge #terminal .arcade .card b{transform:rotateY(180deg);background-size:cover;background-position:center}
+#bridge #terminal .arcade .card b.fighter{background:url(./flight/arcade.webp) right center/200% 300%}
+#bridge #terminal .arcade .flipped .card{transform:rotateY(180deg)}
+#bridge #terminal .arcade .matched .card b{border-color:#7affcc;animation:match-flash .5s .25s both}
+@keyframes match-flash{50%{filter:brightness(2)}100%{box-shadow:inset 0 0 1.8cqmin #03ffac,0 0 1cqmin #00c287}}
+#bridge #terminal .arcade .arena canvas{margin:0;display:block;width:100%;height:100%;border-radius:4cqmin;touch-action:none;box-shadow:0 0 0 1px #66eaff69}
+#bridge #terminal .arcade .launch{width:100%;height:100%;justify-content:center}
+#bridge #terminal .arcade .launch strong{font-size:clamp(14px,6cqmin,24px);margin-bottom:9%;color:white}
+#bridge #terminal .arcade .launch .cover{inset:0 -24%}
+#bridge #terminal .arcade .react{
+  width:94%;height:94%;margin:3%;padding:0;border-radius:50%;border:1.2cqmin solid #5b7591;
+  background:radial-gradient(#351627 20%,#721726 54%,#ff643d 58%,#121925 60%,#070f20);
+  position:relative;box-shadow:0 0 4cqmin #ff4b3155,inset 0 0 4cqmin #000;touch-action:none
+}
+#bridge #terminal .arcade .react:before{content:'';position:absolute;inset:3%;border-radius:50%;background:repeating-conic-gradient(#ffb78a 0 1deg,transparent 1deg 6deg);mask:radial-gradient(transparent 66%,#000 67%);animation:meter-spin 8s linear infinite}
+#bridge #terminal .arcade .react span{font:bold 10cqmin/1 Arial;text-shadow:0 0 3cqmin currentColor}
+#bridge #terminal .arcade .react.go{background:radial-gradient(#0d3a27 20%,#13b561 54%,#beff6e 58%,#122528 60%,#070f20);box-shadow:0 0 5cqmin #5eff90}
+#bridge #terminal .arcade .react.go:before{background:repeating-conic-gradient(#afff9b 0 2deg,transparent 2deg 6deg);animation-duration:2s}
+#bridge #terminal .arcade .react:disabled{opacity:1}
+#bridge #terminal .arcade .react:disabled:before{animation:none}
+@keyframes meter-spin{to{transform:rotate(360deg)}}
+@container console (max-aspect-ratio: 6/5){
+  #bridge #terminal .arcade[data-title="4"] .matrix{width:min(99cqw,calc(82cqh * var(--cols) / var(--rows)));aspect-ratio:var(--cols) / calc(var(--rows) * 1.18)}
+  #bridge #terminal .arcade .covers{grid-template:repeat(3,minmax(0,1fr))/repeat(2,minmax(0,1fr))}
+  #bridge #terminal .arcade [data-game] strong{font-size:clamp(13px,9cqw,21px)}
+  #bridge #terminal .arcade .session{grid-template:auto minmax(0,1fr)/1fr;gap:2cqmin}
+  #bridge #terminal .arcade .score-panel{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:1.5cqmin;padding:0}
+  #bridge #terminal .arcade .score-panel h2{font-size:clamp(16px,4.7cqw,27px)}
+  #bridge #terminal .arcade .score-panel .tally{text-align:right;font-size:clamp(12px,3.6cqw,21px)}
+  #bridge #terminal .arcade .score-panel output{grid-column:1/-1;min-height:0;font-size:clamp(12px,3.7cqw,16px)}
+  #bridge #terminal .arcade .game-tools{grid-column:2;justify-content:end}
+  #bridge #terminal .arcade .game-tools button,#bridge #terminal .arcade select{min-height:38px;padding-inline:7px}
+}
+@container console (max-height:255px) and (min-aspect-ratio: 6/5){
+  #bridge #terminal .arcade .session{grid-template-columns:minmax(167px,40%) minmax(0,1fr)}
+  #bridge #terminal .arcade .score-panel{gap:4px;padding:0}
+  #bridge #terminal .arcade .score-panel :is(select,button){min-height:29px;padding-block:3px}
+  #bridge #terminal .arcade .score-panel output{min-height:0;line-height:1.15}
+}
+@container (max-width:610px){
+  #bridge #terminal[data-device=games] .terminal-top strong{display:none}
+}
+#bridge.still #terminal .arcade *,#bridge.still #terminal .arcade *::before{animation:none;transition:none}

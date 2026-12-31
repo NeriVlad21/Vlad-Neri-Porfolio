@@ -209,6 +209,36 @@ test('Rate limiter enforces 15 req/min for both in-memory fallback and KV RATE_L
   }
 });
 
+test('Production model alias, crew identities and custom models stay independent', async t => {
+  resetMemoryRateLimit();
+  let request;
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    request = JSON.parse(init.body);
+    return Response.json({ choices: [{ message: { content: '{"reply":"Ready"}' } }] });
+  });
+  for (const [page, name] of [['desk-mango', 'VLD-01'], ['desk-pixel', 'PIXEL'], ['home', 'R2-D2']]) {
+    const body = { message: 'What do you do?', context: { page } };
+    const res = await worker.fetch(makeRequest('/', { body }), BASE_ENV);
+    assert.equal(res.status, 200);
+    assert.ok(request.messages[0].content.startsWith('You are ' + name));
+    assert.equal(request.model, 'openai/gpt-oss-20b');
+    assert.equal(request.reasoning_effort, 'low');
+    assert.equal(request.max_tokens, 180);
+  }
+  await worker.fetch(makeRequest('/', { body: { message: 'Hi' } }), { ...BASE_ENV, MODEL: 'custom' });
+  assert.equal(request.model, 'custom');
+  assert.equal(request.reasoning_effort, undefined);
+});
+
+test('Truncated JSON does not leak into the conversation', async t => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({
+    choices: [{ finish_reason: 'length', message: { content: '{"reply":"partial' } }],
+  }));
+  const res = await worker.fetch(makeRequest('/', { body: { message: 'Hi' } }), BASE_ENV);
+  assert.equal(res.status, 502);
+  assert.doesNotMatch(await res.text(), /partial/);
+});
+
 test('Upstream errors return 502 and AbortError timeout returns 504', async () => {
   resetMemoryRateLimit();
   const originalFetch = globalThis.fetch;

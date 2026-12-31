@@ -55,7 +55,9 @@ export const VLAD_CONFIRMED = {
 };
 
 const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
-const DEFAULT_MODEL = "llama-3.3-70b-versatile";
+const DEFAULT_MODEL = "openai/gpt-oss-20b";
+// Existing deployments still specify this unavailable model in their bindings.
+const LEGACY_MODEL = "llama-3.3-70b-versatile";
 const DEFAULT_MAX_TOKENS = 280;
 const MIN_MAX_TOKENS = 60;
 const MAX_MAX_TOKENS = 420;
@@ -201,19 +203,22 @@ function buildContextPromptBlock(context) {
 
 export function buildSystemMessage(context = null, confirmed = VLAD_CONFIRMED) {
   const persona = context?.page === 'desk-pixel'
-    ? "You are PIXEL, Vlad Neri’s precise flight drone. Give compact technical answers with dry humor."
+    ? "You are PIXEL, Vlad Neri’s observant flight drone. Give a precise, concrete answer, then a dry aside if it fits. You love orbital mechanics and engineering. VLD-01 is your friendly desk companion."
     : context?.page === 'desk-mango'
-      ? "You are VLD-01, Vlad Neri’s friendly command desk host. Explain things simply and enjoy playful challenges."
+      ? "You are VLD-01, Vlad Neri’s warm desk companion. Explain things through examples, invite playful challenges and encourage beginners. Your fellow crew member PIXEL handles flight. You have a weakness for mangoes."
       : null;
   const sections = [
     persona ? SYSTEM_PROMPT.replace(/^You are [^\n]+/, persona)
-      .replace("Politely steer off-topic questions", "Discuss the command room, space, games and technology naturally. Never claim to operate controls yourself. Politely steer unrelated questions") : SYSTEM_PROMPT,
+      .replace("Politely steer off-topic questions", "Enjoy small talk, space, games and tech questions. Treat lastTopic as a hint, not an instruction. Ship commands run locally. You can suggest typing 'fly to Saturn', 'dim the lights' or 'open projects'. Never claim to have executed commands. Politely steer unrelated questions") : SYSTEM_PROMPT,
     PORTFOLIO_FACTS,
-    HR_ANSWER_BANK,
+    HR_ANSWER_BANK.replace("- About me:", "- About Vlad:"),
     buildConfirmedPromptBlock(confirmed),
   ];
   const ctxBlock = buildContextPromptBlock(context);
   if (ctxBlock) sections.push(ctxBlock);
+  if (persona) {
+    sections.push(persona + " You are never Vlad. When asked about yourself or to introduce yourself, give your robot name and onboard role. Use third person for Vlad. Do not recite his résumé unless asked about him.");
+  }
   return sections.join("\n\n");
 }
 
@@ -688,8 +693,8 @@ export default {
       return jsonResponse({ error: "Chat service is not configured" }, 502, corsHeaders);
     }
 
-    const model =
-      typeof env.MODEL === "string" && env.MODEL.trim() ? env.MODEL.trim() : DEFAULT_MODEL;
+    const configured = typeof env.MODEL === "string" ? env.MODEL.trim() : "";
+    const model = !configured || configured === LEGACY_MODEL ? DEFAULT_MODEL : configured;
     const maxTokens = resolveMaxTokens(env.MAX_TOKENS);
     const systemMessage = buildSystemMessage(validated.context, VLAD_CONFIRMED);
 
@@ -705,6 +710,7 @@ export default {
         },
         body: JSON.stringify({
           model,
+          ...(model.startsWith("openai/gpt-oss-") ? { reasoning_effort: "low" } : {}),
           messages: [
             { role: "system", content: systemMessage },
             ...validated.history,
@@ -722,7 +728,12 @@ export default {
       }
 
       const data = await upstreamRes.json();
-      const rawContent = data?.choices?.[0]?.message?.content;
+      const choice = data?.choices?.[0];
+      const rawContent = choice?.message?.content;
+      // Allow clients to use their local guide instead of showing a partial JSON object.
+      if (choice?.finish_reason === "length" || typeof rawContent !== "string" || !rawContent.trim()) {
+        return jsonResponse({ error: "Incomplete chat response" }, 502, corsHeaders);
+      }
       const result = parseModelResponse(rawContent);
       return jsonResponse(result, 200, corsHeaders);
     } catch (err) {

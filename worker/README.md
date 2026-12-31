@@ -13,7 +13,7 @@ Cloudflare Worker proxy for Vlad Neri's R2-D2 portfolio mascot. It validates inc
 3. Click **Edit code**, replace the default script with the full contents of `worker/chat-worker.js`, and click **Deploy**.
 4. Go to **Settings → Variables and Secrets**:
    - Add a **Text** variable named `ALLOWED_ORIGINS` with your comma-separated site origins (for example: `https://vladneri.mereziko.workers.dev,http://localhost:3000`).
-   - Add a **Text** variable named `MODEL` set to `llama-3.3-70b-versatile` (optional; this is also the default).
+   - The optional **Text** variable `MODEL` defaults to `openai/gpt-oss-20b` on Groq. The existing production value `llama-3.3-70b-versatile` maps to that default because the original model is unavailable. Other explicit models are passed through.
    - Add a **Secret** named `GROQ_API_KEY` containing your Groq API key.
 5. *(Optional — shared rate limiting)* Under **Settings → Bindings**, create a KV namespace and bind it with the variable name `RATE_LIMIT`. Without it, the Worker automatically uses its per-isolate in-memory fallback.
 6. Copy your deployed Worker URL (for example, `https://vlad-r2d2-chat.<your-subdomain>.workers.dev`) and paste it into `CHAT_API_URL` at the top of `public/assets/mascot.js`.

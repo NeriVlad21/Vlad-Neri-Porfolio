@@ -424,10 +424,16 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
       }else{
         const art=new Image();
         art.onload=()=>{
-          g.save();g.globalCompositeOperation='screen';g.globalAlpha=.6;
-          g.drawImage(art,0,94,1024,361);g.restore();map.needsUpdate=true;
+          g.save();
+          g.drawImage(art,629,420,622,412,0,0,1024,H);
+          const shade=g.createLinearGradient(0,0,400,H);
+          shade.addColorStop(0,'#00051233');shade.addColorStop(1,'#000512e8');
+          g.fillStyle=shade;g.fillRect(0,0,1024,H);
+          text('Arcade',48,H*.72,148,'white',750);
+          text('0'+gameNames.length+' GAMES    /    PLAY   →',52,H*.91,54,color);
+          g.restore();map.needsUpdate=true;
         };
-        art.src='./assets/flight/course-2.webp';
+        art.src='./assets/flight/arcade.webp';
         text(String(gameNames.length).padStart(2,'0')+' GAMES   /   PLAY   →',52,H*.75,52,color);
         text(gameNames.slice(0,3).join('  ·  '),52,H*.91,41,'#cee1f1');
       }
@@ -760,9 +766,10 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     // into the central visible area instead of scaling all the text down.
     const portrait=!screenView.side&&focus!==devices.contact&&aspect<w/h*.88;
     const narrowPhone=focus===devices.contact&&canvas.clientWidth<460;
-    const fit=workstation?frameWorkstation():screenView.side?canvas.clientHeight*(aspect<1.08?.455:.706)/h:
+    const touchPad=focus===devices.games&&matchMedia('(max-aspect-ratio:61/50),(max-width:850px)').matches;
+    const fit=workstation?frameWorkstation():touchPad?canvas.clientHeight*.91/h:screenView.side?canvas.clientHeight*(aspect<1.08?.455:.706)/h:
       narrowPhone?Math.min(canvas.clientHeight*.84/h,canvas.clientWidth*.91/w):portrait?canvas.clientHeight*.81/h:Math.min(canvas.clientWidth*(focus===devices.games?.525:.88)/w,canvas.clientHeight*.8/h);
-    screenView.width=portrait&&!workstation?Math.min(canvas.clientWidth,Math.round(w*fit)):Math.round(w*fit);
+    screenView.width=(portrait||touchPad)&&!workstation?Math.min(canvas.clientWidth,Math.round(w*fit)):Math.round(w*fit);
     screenView.height=Math.round(h*fit);
     screenView.units=1/fit;
     screenElement.style.width=screenView.width+'px';
@@ -779,7 +786,11 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     m[2]=m[6]=m[14]=0;
     m[10]=1;
     clip.multiplyScalar(1/m[15]);
-    screenElement.style.transform='matrix3d('+m.join(',')+')';
+    const transform='matrix3d('+m.join(',')+')';
+    if(screenView.lastTransform!==transform){
+      screenElement.style.transform=transform;
+      screenView.lastTransform=transform;
+    }
   }
   // Sample sustained frame cost only in the moving overview. Never downscale the DOM glass.
   let budget=0,samples=0,total=0,graphicsMode;
@@ -877,9 +888,10 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     return Math.hypot(a.x-b.x,a.y-b.y);
   }
   // Hardware input is raycast against the same moving parts that are drawn.
-  let held;
+  const held=new Map();
+  const padParts=[...pads,...sticks];
   function keyAt(){return kb.at(ray);}
-  function moveStick(e){
+  function moveStick(e,held){
     const dx=e.clientX-held.x,dy=e.clientY-held.y;
     if(Math.hypot(dx,dy)<5){
       if(held.key)select('release',held.key);
@@ -890,9 +902,11 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     if(held.key)select('release',held.key);
     held.key=next;select('pad',next);
   }
-  function release(){
-    if(held?.key)select('release',held.key);
-    held=null;
+  function release(id){
+    if(id===undefined){for(const pointerId of held.keys())release(pointerId);return;}
+    const key=held.get(id)?.key;
+    held.delete(id);
+    if(key&&![...held.values()].some(p=>p.key===key))select('release',key);
   }
   function padPress(key){
     actionTime=performance.now();
@@ -908,10 +922,10 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
       const key=(workstation||focus===main)&&keyAt();
       if(key){select('key',key);return;}
       if(focus!==devices.games)return;
-      const part=ray.intersectObjects([...pads,...sticks],false)[0]?.object;
+      const part=ray.intersectObjects(padParts,false)[0]?.object;
       if(!part)return;
-      held={x:e.clientX,y:e.clientY,stick:sticks.includes(part),key:part.userData.action};
-      if(held.key)select('pad',held.key);
+      held.set(e.pointerId,{x:e.clientX,y:e.clientY,stick:sticks.includes(part),key:part.userData.action});
+      if(part.userData.action)select('pad',part.userData.action);
       return;
     }
     fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -926,7 +940,7 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
       origin:selected==='mango'?mango.position.clone():null};
   };
   canvas.onpointermove=e=>{
-    if(screenView){if(held?.stick)moveStick(e);return;}
+    if(screenView){const grip=held.get(e.pointerId);if(grip?.stick)moveStick(e,grip);return;}
     if(fingers.has(e.pointerId))fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(fingers.size>=2){
       const next=pinchDistance();
@@ -960,9 +974,10 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     });
   };
   canvas.onpointerleave=()=>{hovered='';hover(null,0,0);pointer.set(0,0);};
-  canvas.onpointercancel=e=>{release();fingers.delete(e.pointerId);drag=null;};
+  canvas.onlostpointercapture=e=>release(e.pointerId);
+  canvas.onpointercancel=e=>{release(e.pointerId);fingers.delete(e.pointerId);drag=null;};
   canvas.onpointerup=e=>{
-    if(screenView){release();return;}
+    if(screenView){release(e.pointerId);return;}
     if(fingers.size>1)drag=null;
     fingers.delete(e.pointerId);
     if(drag&&!drag.moved&&drag.selected)select(drag.control||drag.selected);
@@ -985,17 +1000,18 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
     const elapsed=now-previous;
     const firstFrame=previous===0;
     const companion=focus===mango||focus===drone;
-    const behindPanel=now-actionTime>300&&focus&&!companion&&focus!==hologram&&now-focusTime>850;
+    const behindPanel=!held.size&&now-actionTime>300&&focus&&!companion&&focus!==hologram&&now-focusTime>850;
     if(document.hidden||(!firstFrame&&elapsed<(behindPanel?80:!prefs.motion?65:prefs.graphics==='Lite'?32:15)))return;
     measure(elapsed);
     kb.tick(now,prefs.motion);
     const spring=prefs.motion?1-Math.exp(-elapsed*.031):1;
+    const presses=held.size?[...held.values()]:null;
     for(const b of pads){
-      const down=now<b.userData.until||held?.key===b.userData.action;
+      const down=now<b.userData.until||presses?.some(p=>p.key===b.userData.action);
       b.position.z+=(b.userData.rest-(down?.024:0)-b.position.z)*spring;
     }
     for(const stick of sticks){
-      const key=held?held.key:(now-actionTime<160?stick.userData.key:null);
+      const key=presses?.find(p=>p.key?.startsWith('Arrow'))?.key||(now-actionTime<160?stick.userData.key:null);
       const dx=key==='ArrowLeft'?-1:key==='ArrowRight'?1:0;
       const dy=key==='ArrowDown'?-1:key==='ArrowUp'?1:0;
       const origin=stick.userData.origin;
@@ -1169,6 +1185,7 @@ export function bridge(canvas,prefs,select,hover,offline,projects,gameNames,rout
       applyDetail();
       screenElement=screenView?element:null;
       if(screenView){
+        screenView.lastTransform=null;
         if(screenView.frame)screenView.frame.visible=true;
         fromUp.copy(camera.up);
         fromPosition.copy(camera.position);fromAim.copy(look);fromFov=camera.fov;
