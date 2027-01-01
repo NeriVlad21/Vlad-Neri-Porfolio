@@ -26,8 +26,8 @@ export function interpret(q,m,{key,stations,routes,scene,prefs,apps,projects,ord
   delete m.proposal;
   if(yes&&proposal)return answer(proposal);
   const offer=m.offer;
-  m.offer=null;
   if(yes&&offer){
+    m.offer=null;
     const command=({show_projects:'projects',open_project:'projects',open_tech:'skills',open_certs:'certificates',open_contact:'contact',open_resume:'profile',open_about:'profile',open_game:'2048',tell_joke:'joke'})[offer.type];
     if(command)return answer('open '+command);
   }
@@ -58,7 +58,7 @@ export function interpret(q,m,{key,stations,routes,scene,prefs,apps,projects,ord
     return (mango?'Buckle up! ':'Course locked. ')+routes[there]+'.';
   }
   if(route>=0&&!/play|game/.test(q)){
-    if(m.online&&question)return null;
+    if(m.mode!=='guide'&&question)return null;
     m.course=route;m.proposal='fly there';
     return routes[route]+' · '+notes[route]+' Shall I set a course?';
   }
@@ -105,7 +105,9 @@ export function interpret(q,m,{key,stations,routes,scene,prefs,apps,projects,ord
     return answer((/open|launch|show/.test(q)?'open ':'tell me about ')+chosen.title);
   }
   const term=projects.flatMap(p=>p.stack).filter(t=>t.length>2&&q.includes(t.toLowerCase())).sort((a,b)=>b.length-a.length)[0];
-  const shortlist=/recommend|suggest|which projects|showcase|featured|portfolio tour|best work|list (the |your |his )?projects|^projects?$/.test(q);
+  const recommendation=/recommend|suggest/.test(q)&&
+    (term||/\b(projects?|builds?|portfolio|vlad|web|android|mobile|ai|machine learning)\b/.test(q)||/^(recommend|suggest)( one| something)?[.!?]*$/.test(q));
+  const shortlist=recommendation||/which projects|showcase|featured|portfolio tour|best work|list (the |your |his )?projects|^projects?$/.test(q);
   if((shortlist||(term&&/projects?|built with|uses?/.test(q)))&&!projects.some(p=>q.includes(p.title.toLowerCase()))){
     const interest=/machine learning|\bai\b/.test(q)?/tensorflow|python|mediapipe/i:
       /android|mobile/.test(q)?/kotlin|android|flutter/i:/web/.test(q)?/html|react|javascript/i:null;

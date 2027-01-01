@@ -1,6 +1,8 @@
-import {interpret} from './crew.js?v=13';
+import {interpret} from './crew.js?v=15';
 import {courses} from './orbit.js?v=11';
 import {fetchWorkerTurn} from './mascot.js';
+import {interview,robotPrompt,negative,hypothetical,order} from './robot-guide.js?v=15';
+import {downloadNote,offlineReply,SetupError} from './local-ai.js?v=15';
 
 const gameNames=['Tic-Tac-Toe','Connect Four','2048','Asteroid Run','Memory','Reaction Time'];
 const stations = {
@@ -308,24 +310,42 @@ export function mountDesk(projects) {
 
     const memory=crew[key];
     content.innerHTML=`<div class="crew-link"><small>${mango?'VLD-01   /   HOST':'PIXEL   /   FLIGHT SYSTEMS'}</small>
-      <label title="Send new questions and recent online turns to Vlad’s chat service"><input type="checkbox" data-online ${memory.online?'checked':''}> Online replies</label></div>
+      <select aria-label="Robot reply mode" data-mode><option value="auto">Auto · offline AI</option><option value="guide">Guide only</option><option value="online">Online · cloud</option></select></div>
       <div role="log" class="dialogue"></div>
-      <form class="radio"><input aria-label="Message robot" maxlength="300" placeholder="Ask about Vlad or give an order" required><button>Send</button></form>
+      <form class="radio"><input aria-label="Message robot" maxlength="300" placeholder="Ask anything or give an order" required><button>Send</button><button type="button" data-stop hidden>Stop</button></form>
+      <p class="ai-note" role="status"></p>
       <div class="crew-controls">${['Wave','Dance','Left','Right','Dock','Patrol'].map(a=>'<button data-order="'+a.toLowerCase()+'">'+a+'</button>').join('')}</div>
       <div class="station-list">${buttons(mango?['games','profile','projects']:['games','projects','tech-stack','education','navigation'])}<button data-action="talk">${mango?'Any secrets?':'Run diagnostics'}</button></div>`;
     const log=content.querySelector('.dialogue'),form=content.querySelector('form');
     const history=conversations[key];
-    const online=content.querySelector('[data-online]');
-    const status=content.querySelector('.crew-link small');
-    const standby=status.textContent;
-    let pending=0;
-    online.onchange=()=>{
+    const mode=content.querySelector('[data-mode]'),note=content.querySelector('.ai-note');
+    const stop=form.querySelector('[data-stop]'),submit=form.querySelector('button');
+    mode.value=memory.mode||'auto';
+    const status=content.querySelector('.crew-link small'),standby=status.textContent;
+    let pending=0,controller,stream,timeout;
+    function cancel(){
       pending++;
+      clearTimeout(timeout);
+      controller?.abort();controller=null;
+      stream?.remove();stream=null;
+      stop.hidden=true;submit.hidden=false;
       status.textContent=standby;
-      memory.online=online.checked;
+    }
+    cleanup=cancel;
+    function modeHint(){
+      note.textContent=mode.value==='online'?'New questions and recent online replies go to Vlad’s chat service.':
+        mode.value==='guide'?'Local portfolio answers and commands. No model download.':
+        memory.ready?'On-device AI · Messages stay on this device.':downloadNote;
+    }
+    modeHint();
+    stop.onclick=()=>{cancel();modeHint();};
+    mode.onchange=()=>{
+      cancel();
+      memory.mode=mode.value;
+      memory.online=mode.value==='online';
       memory.turns=[];
       memory.offer=null;
-      send(online.checked?'I’ll send new questions and recent online turns to Vlad’s chat service. Ship commands stay local.':'Back on local guidance. Online context cleared.',false,false);
+      modeHint();
     };
     function send(text,user=false,remember=true){
       if(remember){
@@ -338,6 +358,7 @@ export function mountDesk(projects) {
       log.append(line);
       if(log.childElementCount>28)log.firstChild.remove();
       log.scrollTop=log.scrollHeight;
+      return line;
     }
     for(const line of history)send(line.text,line.user,false);
     if(!history.length)send(mango?'I’m VLD-01. Ask for a project recommendation, tell me to dance or challenge me to rock paper scissors.':'PIXEL ready. I handle flight and systems. Try “dim the lights”, “take us to Mars” or “scan the keyboard”.');
@@ -360,26 +381,40 @@ export function mountDesk(projects) {
         return 'Welcome aboard, '+friends[key]+'. I’ll remember that until this tab closes.';
       }
       const visitor=friends[key]||'Captain';
-      if(/my name|who am i/.test(q))return friends[key]?'You’re '+visitor+'.':'I call you Captain. Try “call me Sam” to change it.';
+      if(/^(?:what(?: is|.s) my name|my name|(?:do you )?(?:remember|know) my name|who am i)[?!. ]*$/.test(q))return friends[key]?'You’re '+visitor+'.':'I call you Captain. Try “call me Sam” to change it.';
       if(/^(forget|clear chat)/.test(q)){
         delete friends[key];
         history.length=0;delete topics[key];log.replaceChildren();
-        pending++;
         for(const name of Object.keys(memory))delete memory[name];
-        online.checked=false;
+        mode.value='auto';modeHint();
         return 'Local log cleared.';
       }
-      if(/\b(no|never|don.t|not|^stop|cancel|avoid|without|shouldn.t|wouldn.t)\b/.test(q)){
-        pending++;delete memory.proposal;delete memory.match;memory.offer=null;
+      if(/^(no|nope|no thanks|never mind|stop|cancel|don.t|not now)[.!? ]*$/.test(q)){
+        delete memory.proposal;delete memory.match;memory.offer=null;
         return 'Standing by. No changes made.';
       }
-      const command=interpret(q,memory,{key,stations,routes,scene,prefs,apps,projects,orders,travel,observe,answer});
+      const hr=interview(q,memory,key);
+      if(hr){
+        delete memory.proposal;memory.offer=null;
+        scene?.command(key,'listen');
+        return hr;
+      }
+      if(hypothetical(q)){
+        delete memory.proposal;memory.offer=null;
+        return null;
+      }
+      const negated=negative(q);
+      if(negated&&/\b(open|launch|play|turn|dim|move|fly|go|switch|close|start|change|take|wave|dance|dock)\b/.test(q)){
+        delete memory.proposal;memory.offer=null;
+        if(!/^(why|how|what|when|where)\b/.test(q))return 'Standing by. No changes made.';
+      }
+      const command=!negated&&interpret(q,memory,{key,stations,routes,scene,prefs,apps,projects,orders,travel,observe,answer});
       if(command)return command;
-      if(/thank|nice job|well done|good (bot|job)|awesome/.test(q)){
+      if(/^(?:thank(?:s| you)|nice job|well done|good (bot|job)|awesome)[.! ]*$/.test(q)){
         scene?.command(key,'celebrate');
         return mango?'Anytime, '+visitor+'. I’ll put that on my performance review.':'Compliment logged. Fans spinning at a perfectly normal speed.';
       }
-      if(/sad|tired|stress|rough day|lonely/.test(q)){
+      if(/\b(i.m|i am|feeling|feel|had a)\b.*\b(sad|tired|stressed|rough day|lonely)\b/.test(q)){
         scene?.command(key,'listen');
         return 'Sorry it’s been a rough one, '+visitor+'. Want a quieter view? Say “fly to deep space” or ask me for a joke.';
       }
@@ -387,7 +422,7 @@ export function mountDesk(projects) {
         scene?.command(key,'wave');
         return mango?'Fully charged. PIXEL has stopped vacuuming my snacks, so things are looking up. How about you?':'Running smoothly. I found three bugs and one mango peel.';
       }
-      if(/who are you|introduce yourself|your name|are you (real|ai)|what can you do|^help/.test(q)){
+      if(/who are you|introduce yourself|your name|are you (real|ai)|what can you do|^help[.!?]*$/.test(q)){
         scene?.command(key,'wave');
         return mango?'I’m VLD-01, Vlad’s desk host. I can show you his builds or play Connect Four. Winner gets the last mango.':'PIXEL here. Flight drone, systems guide and occasional arcade rival. Try “fly to the Moon” or “play asteroid run”.';
       }
@@ -396,7 +431,7 @@ export function mountDesk(projects) {
         scene?.react(key);
         return mango?'Why did the developer leave Earth? Too many dependencies in the atmosphere.':'I told the keyboard a joke. It lost Control.';
       }
-      if(/typing (test|challenge)|practice typing|flight typing/.test(q)){
+      if(!negated&&/typing (test|challenge)|practice typing|flight typing/.test(q)){
         open('typing');return 'Keyboard ready. The clock starts with your first character.';
       }
       const game=[/tic.?tac|noughts/,/connect.?(four|4)/,/2048/,/asteroid/,/memory/,/reaction/].findIndex(r=>r.test(q));
@@ -405,7 +440,7 @@ export function mountDesk(projects) {
         open('projects',false,{project:topics[key]});
         return 'Opened '+topics[key].title+'.';
       }
-      const launch=/\b(open|show|launch|play|start|browse|load|view|pull up|bring up|take me to|go to)\b/.test(q);
+      const launch=!negated&&order(q)&&/\b(open|show|launch|play|start|browse|load|view|pull up|bring up|take me to|go to|switch to)\b/.test(q);
       const station=game>=0?'games':requested?'projects':apps.find(([pattern])=>pattern.test(q))?.[1];
       if(launch&&station&&station!==key){
         if(requested)topics[key]=requested;
@@ -423,7 +458,7 @@ export function mountDesk(projects) {
       const prior=topics[key];
       if(requested)topics[key]=requested;
       if(prior?.id&&!requested&&/repo|github|link|demo/.test(q))return prior.liveUrl||prior.repoUrl||'Say “open it” for the project details.';
-      const p=requested||(prior?.id&&/it\b|that|more|role|stack|built|technolog|language|when|used|tools|details|how|why|challenge|problem|solve|approach|highlight|architecture/.test(q)?prior:null);
+      const p=requested||(prior?.id&&(/\b(it|that|its|this project|his role)\b/.test(q)||/^(more|why|how|when|details|stack|what stack|go on|tell me more|what tools|what technologies|what was his role)[?!. ]*$/.test(q))?prior:null);
       if(p){
         if(/challenge|problem|why|solve/.test(q))return p.caseStudy?.problem||p.summary;
         if(/approach|how (did|does|was)|architecture/.test(q))return p.caseStudy?.approach||p.summary;
@@ -432,6 +467,10 @@ export function mountDesk(projects) {
         if(/role|when|year|contribution/.test(q))return p.title+' · '+p.year+' · '+p.role;
         return p.title+' — '+(requested?p.subtitle:p.summary)+'. Ask about the stack or Vlad’s role.';
       }
+      if(/^(work|builds?)\W*$/.test(q))return answer('featured');
+      if(/^(hi|hello|hey)[.!? ]*$/.test(q))return mango?'Hey! Saving a mango for you.':'Signal locked. Welcome aboard.';
+      if(/^(secret|diagnostic[s]?)[.!? ]*$/.test(q))return replies[index++%replies.length];
+      if(mode.value!=='guide'&&!/\b(vlad|his|him|he|portfolio|projects?|skills?|stack|contact|email|tide|resume|résumé|hire)\b/.test(q)&&!/^(\w+|tech stack)[.!?]*$/.test(q))return null;
       const technology=projects.flatMap(p=>p.stack).find(t=>t.length>2&&q.includes(t.toLowerCase()));
       if(technology){
         memory.list=projects.filter(p=>p.stack.includes(technology));memory.cursor=0;topics[key]=memory.list[0];
@@ -441,10 +480,7 @@ export function mountDesk(projects) {
       if(/skill|stack|tool/.test(q))return 'Python for machine learning, Kotlin for Android and React for the web. The left monitor links tools to projects.';
       if(/video|tide|edit/.test(q))return 'Vlad edits Facebook videos and ads and runs TenthTide Vibes with 2.5K subscribers. Try the media tablet.';
       if(/contact|email|hire/.test(q))return 'Use the phone or email mereziko@gmail.com.';
-      if(/about vlad|who is vlad|school|career|background|resume|résumé/.test(q)||(!memory.online&&/vlad/.test(q)))return 'Vlad studies Computer Science at PHINMA UPang College of Urdaneta. He builds apps, reviews AI datasets and edits videos. Download his résumé at the projector.';
-      if(/^(work|builds?)\W*$/.test(q))return answer('featured');
-      if(/^(hi|hello|hey)[.!? ]*$/.test(q))return mango?'Hey! Saving a mango for you.':'Signal locked. Welcome aboard.';
-      if(/secret|joke|diagnostic/.test(q))return replies[index++%replies.length];
+      if(/about vlad|who is vlad|school|career|background|resume|résumé/.test(q)||(mode.value==='guide'&&/vlad/.test(q)))return 'Vlad studies Computer Science at PHINMA UPang College of Urdaneta. He builds apps, reviews AI datasets and edits videos. Download his résumé at the projector.';
       scene?.command(key,'listen');
       return null;
     }
@@ -452,19 +488,67 @@ export function mountDesk(projects) {
       e.preventDefault();
       const text=form.querySelector('input').value.trim();
       if(!text)return;
-      const run=++pending;
-      status.textContent=standby;
+      cancel();modeHint();
+      const run=pending;
+      const context=history.slice(-8);
       send(text,true);form.reset();
       const reply=answer(text);
       if(reply){send(reply);return;}
+      const current=()=>run===pending&&form.isConnected;
       const turns=memory.turns||[];
-      if(memory.online)status.textContent=stations[key]+'   /   Thinking…';
-      const result=await fetchWorkerTurn(text,turns,{
-        ...(memory.online?{}:{apiUrl:''}),timeoutMs:8000,
-        context:{page:'desk-'+key,lastTopic:topics[key]?.title||routes[prefs.route],pendingOffer:memory.offer}
+      const local=mode.value==='auto';
+      const info={page:'desk-'+key,lastTopic:topics[key]?.title||routes[prefs.route],pendingOffer:memory.offer};
+      let result;
+      scene?.command(key,'listen');
+      if(local||memory.online){
+        stop.hidden=false;submit.hidden=true;
+        status.textContent=stations[key]+' · Thinking…';
+      }
+      if(local){
+        controller=new AbortController();
+        const {signal}=controller;
+        // Slow devices can keep generating while the visitor sees progress.
+        // Only time out when the operation stops making progress.
+        const heartbeat=()=>{
+          clearTimeout(timeout);
+          timeout=setTimeout(()=>controller?.abort(),150000);
+        };
+        heartbeat();
+        try{
+          const output=await offlineReply({
+            prompt:robotPrompt(key,projects,topics[key],routes[prefs.route],friends[key],text),
+            text,signal,
+            history:context.map(line=>({role:line.user?'user':'assistant',content:line.text})),
+            progress:line=>{
+              if(!current())return;
+              heartbeat();
+              note.textContent=line;
+              status.textContent=line.includes('%')?line:stations[key]+' · Thinking…';
+            },
+            partial:line=>{
+              if(!current()||!line)return;
+              heartbeat();
+              if(!stream)stream=send(line,false,false);
+              else stream.textContent=line;
+              log.scrollTop=log.scrollHeight;
+            }
+          });
+          if(!current())return;
+          result={reply:output,source:'device'};
+          memory.ready=true;
+          modeHint();
+        }catch(error){
+          if(!current())return;
+          memory.ready=false;
+          note.textContent='Offline guide active. '+(error instanceof SetupError?error.message:
+            signal.aborted?'AI timed out. Ask again to retry.':'Local AI could not start in this browser.');
+        }
+      }
+      if(!result)result=await fetchWorkerTurn(text,turns,{
+        ...(memory.online?{}:{apiUrl:''}),timeoutMs:8000,context:info
       });
-      if(run!==pending||!form.isConnected)return;
-      status.textContent=standby;
+      if(!current())return;
+      cancel();
       const line=result.reply.replace(/^\s*\*[^*]+\*\s*(Translation:\s*)?/i,'').replace(/\bVLD-1\b/g,stations[key]);
       if(memory.online&&result.source==='api'){
         memory.turns=[...turns,{role:'user',content:text},{role:'assistant',content:line.slice(0,300)}].slice(-8);
@@ -473,7 +557,9 @@ export function mountDesk(projects) {
       scene?.command(key,mango?'wave':'listen');
       send((memory.online&&result.source==='fallback'?'Local guide · ':'')+line);
     };
-    for(const b of content.querySelectorAll('[data-order],[data-action=talk]'))b.onclick=()=>send(answer(b.dataset.order||'secret'));
+    for(const b of content.querySelectorAll('[data-order],[data-action=talk]'))b.onclick=()=>{
+      cancel();modeHint();send(answer(b.dataset.order||'secret'));
+    };
   }
   function open(key,instant=false,request={}){
     if(key==='observe')return observe(!observing);

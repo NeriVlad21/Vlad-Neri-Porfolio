@@ -540,8 +540,10 @@ body:has(#portfolio-choice[open]) { overflow:hidden }
 #bridge .crew-link,#bridge .course-head{
   display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
 }
-#bridge .crew-link label{display:flex;align-items:center;gap:6px;min-height:30px;font-size:12px;cursor:pointer;color:#e0eefb}
-#bridge .crew-link input{width:16px;height:16px;accent-color:#82e2fc;vertical-align:middle}
+#bridge #terminal .crew-link select{font:600 13px/1.3 'Plus Jakarta Sans',Arial,sans-serif;padding:6px 8px;min-height:34px;color-scheme:dark;background:#112534;border-radius:8px}
+#bridge .conversation .ai-note{font-size:12px;line-height:1.4;color:#b4d0df;margin:4px 0 10px}
+#bridge .conversation .radio [data-stop]{color:#ffc28c;background:#33251c}
+#bridge .conversation .dialogue p{white-space:pre-wrap;overflow-wrap:anywhere}
 #bridge .course-head{max-width:1000px;margin:0 auto 1.2em;font:12px monospace;color:#ffc98b}
 #bridge .course-head button{border:1px solid #73c4d766}
 #bridge [data-device=navigation] .terminal-box{background:radial-gradient(ellipse at 35% 0,#142538,#050912 85%)}

@@ -76,7 +76,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.addEventListener('hashchange', () => {
       if (location.hash && document.getElementById(location.hash.slice(1))) location.reload();
     });
-    import('./desk.js?v=14').then(m => m.mountDesk(PROJECTS)).catch(error => {
+    import('./desk.js?v=15').then(m => m.mountDesk(PROJECTS)).catch(error => {
       console.error(error);
       location.replace('?classic');
     });
