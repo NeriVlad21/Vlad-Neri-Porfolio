@@ -76,6 +76,41 @@ export const hypothetical=q=>/\b(what if|imagine|suppose|hypothetical\w*|pretend
 export const negative=q=>/\b(no|never|don.t|dont|not|^stop|cancel|avoid|without|shouldn.t|wouldn.t)\b/.test(q);
 export const order=q=>/^(?:(?:hey|please|can you|could you|would you|pixel|vld-?01|mango|let.s|i want to|i.d like to)[, ]+)*(?:open|show|launch|play|start|browse|load|view|pull up|bring up|take me to|go to|switch to|fly|take|jump|go|dim|turn|move|dance|wave|scan|dock|patrol|set|send|head|navigate|visit|warp|travel)\b/.test(q);
 
+// Use the published projects for role-specific interview questions. Keep the
+// same project objects as the desk so "open it" and "the second one" work.
+const roles=[
+  [/\b(android|mobile|kotlin)\b/,'Android',['u-eat','pennywise'],'How did you separate customer and stall-owner workflows?'],
+  [/\b(ai|machine learning|ml|data science|data analyst|data engineering)\b/,'AI and data',['fslames','panlasang-pinoy'],'How did you prevent the same signer from appearing in both training and evaluation data?'],
+  [/\b(front[ -]?end|react|ui|ux)\b/,'interface development',['pennywise','jonathan-photography'],'How did you make future savings projections understandable?'],
+  [/\b(full[ -]?stack|back[ -]?end|web|php)\b/,'web development',['jonathan-photography','life-flow'],'How would you handle two customers trying to book the same slot?']
+];
+export function projectAnswer(q,memory,projects,key){
+  if(order(q)||negative(q)||hypothetical(q)||personal.some(([,pattern])=>pattern.test(q)))return;
+  const named=projects.filter(p=>q.includes(p.id)||q.includes(p.title.toLowerCase())||q.includes(p.id.replaceAll('-',' ')));
+  if(named.length>=2&&/\b(compare|difference|between|vs|versus|better|stronger)\b/.test(q)){
+    memory.list=named;memory.cursor=0;
+    delete memory.hr;
+    return named.slice(0,2).map(p=>p.title+' — '+p.role+'. '+p.highlights[0]).join('\n');
+  }
+  const role=roles.find(([pattern])=>pattern.test(q));
+  if(role&&(/\b(hire|hiring|fit|candidate|qualified|position|recruiting|role|intern|internship|suitable)\b/.test(q)||
+     (memory.hr&&/^(?:and |how about |what about |for )/.test(q)))){
+    const [,field,ids,question]=role;
+    const list=ids.map(id=>projects.find(p=>p.id===id)).filter(Boolean);
+    if(!list.length)return;
+    memory.list=list;memory.cursor=0;memory.hr={id:'role',question};
+    const p=list[0];
+    return (key==='pixel'?'For '+field+', check ':'For '+field+', I’d start with ')+p.title+'. Vlad’s role was '+p.role+'. '+p.highlights[0];
+  }
+  if(memory.hr?.id==='role'&&!named.length){
+    if(/interview question|ask (?:him|vlad)|what (?:would|should|could) .*ask/.test(q))return 'I’d ask him “'+memory.hr.question+'”';
+    if(/proof|evidence|example|results?|how many (users?|testers?)|tested|metrics?|tell me more|^why[?!. ]*$/.test(q)){
+      const p=memory.list[memory.cursor];
+      return p.title+' — '+p.highlights.slice(1).join(' ');
+    }
+  }
+}
+
 export function interview(q,memory,key){
   if((order(q)&&!/^show me (the )?proof\b/.test(q))||hypothetical(q)&&!/\b(vlad|he|his)\b/.test(q)){delete memory.hr;return;}
   const personalQuestion=personal.find(([,pattern])=>pattern.test(q));
@@ -86,7 +121,7 @@ export function interview(q,memory,key){
   }
   const follow=/^(?:and |can you |could you )?(?:more|another(?: one| example)?|tell me more|why|how so|what else|give me (?:an |another )?example|any (?:examples?|proof)|examples?|proof|go on|elaborate|details|show me (?:the )?proof)[.!? ]*$/.test(q);
   const matched=intents.filter(([,pattern])=>pattern.test(q)).map(([id])=>id);
-  if(!matched.length&&follow&&memory.hr)matched.push(memory.hr.id);
+  if(!matched.length&&follow&&facts[memory.hr?.id])matched.push(memory.hr.id);
   if(matched.includes('languages')&&/\b(programming|coding|code|program|develop)\b/.test(q)){
     delete memory.hr;
     return facts.languages[1];

@@ -1,7 +1,7 @@
 import {interpret} from './crew.js?v=15';
 import {courses} from './orbit.js?v=11';
-import {robotReply} from './robot-chat.js?v=16';
-import {interview,robotPrompt,negative,hypothetical,order} from './robot-guide.js?v=15';
+import {robotReply} from './robot-chat.js?v=17';
+import {interview,projectAnswer,robotPrompt,negative,hypothetical,order} from './robot-guide.js?v=17';
 
 const gameNames=['Tic-Tac-Toe','Connect Four','2048','Asteroid Run','Memory','Reaction Time'];
 const stations = {
@@ -394,7 +394,9 @@ export function mountDesk(projects) {
         delete memory.proposal;delete memory.match;memory.offer=null;
         return 'Standing by. No changes made.';
       }
-      const hr=interview(q,memory,key);
+      const projectReply=projectAnswer(q,memory,projects,key);
+      if(projectReply)topics[key]=memory.list[memory.cursor];
+      const hr=projectReply||interview(q,memory,key);
       if(hr){
         delete memory.proposal;memory.offer=null;
         scene?.command(key,'listen');
@@ -459,8 +461,12 @@ export function mountDesk(projects) {
       const prior=topics[key];
       if(requested)topics[key]=requested;
       if(prior?.id&&!requested&&/repo|github|link|demo/.test(q))return prior.liveUrl||prior.repoUrl||'Say “open it” for the project details.';
-      const p=requested||(prior?.id&&(/\b(it|that|its|this project|his role)\b/.test(q)||/^(more|why|how|when|details|stack|what stack|go on|tell me more|what tools|what technologies|what was his role)[?!. ]*$/.test(q))?prior:null);
+      const aboutProject=/\b(this project|his role)\b/.test(q)||
+        (/\b(it|that|its)\b/.test(q)&&/stack|role|built|used|made|build|make|project|tools|tech|results?|testers?|users?|approach|problem|skills?/.test(q));
+      const more=/^(more|why|how|when|details|stack|what stack|go on|tell me more|what tools|what technologies|what was his role)[?!. ]*$/.test(q);
+      const p=requested||(prior?.id&&(aboutProject||more)?prior:null);
       if(p){
+        if(/results?|testers?|users?|evidence|metrics?/.test(q))return p.highlights.filter(x=>!x.includes('[ADD')).join(' ');
         if(/challenge|problem|why|solve/.test(q))return p.caseStudy?.problem||p.summary;
         if(/approach|how (did|does|was)|architecture/.test(q))return p.caseStudy?.approach||p.summary;
         if(/highlight|detail|more/.test(q))return p.highlights?.filter(x=>!x.includes('[ADD')).slice(0,2).join(' ')||p.summary;
@@ -495,6 +501,8 @@ export function mountDesk(projects) {
       send(text,true);form.reset();
       const reply=answer(text);
       if(reply){send(reply);return;}
+      // A new conversation topic takes precedence over an old project for “tell me more”.
+      if(!/\b(vlad|he|his|project|portfolio|it|its)\b/i.test(text))delete topics[key];
       const current=()=>run===pending&&form.isConnected;
       const turns=memory.turns||[];
       scene?.command(key,'listen');
