@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {hypothetical,interview,negative,order,robotPrompt} from '../public/assets/robot-guide.js';
-import {compactChat,offlineReply} from '../public/assets/local-ai.js';
+import {robotReply} from '../public/assets/robot-chat.js';
 import {interpret} from '../public/assets/crew.js';
 import {PROJECTS} from '../public/assets/portfolio-logic.js';
 
@@ -29,15 +29,27 @@ test('Hypotheticals, interview questions and instructions are distinct',()=>{
   assert.equal(interpret('could you recommend a movie?',{},{projects:PROJECTS,apps:[]}),undefined);
 });
 
-test('CPU model sees the latest question separately from a bounded recap',()=>{
-  const turns=[{role:'system',content:'PIXEL'},{role:'user',content:'Imagine an ice cream moon.'}];
-  assert.deepEqual(compactChat(turns),turns);
-  const follow=compactChat([...turns,{role:'assistant',content:'I would taste it. '.repeat(30)},{role:'user',content:'Which flavor?'}]);
-  assert.deepEqual(follow[0],turns[0]);
-  assert.equal(follow[1].role,'user');
-  assert.match(follow[1].content,/ice cream moon/);
-  assert.ok(follow[1].content.length<225);
-  assert.ok(follow[1].content.endsWith('Which flavor?'));
+test('Auto skips downloadable models, keeps private turns local and handles service outages',async t=>{
+  let downloads=0;
+  const requests=[];
+  const prev=globalThis.LanguageModel;
+  t.after(()=>{if(prev)globalThis.LanguageModel=prev;else delete globalThis.LanguageModel;});
+  globalThis.LanguageModel={availability:async()=>'downloadable',create:()=>{downloads++;}};
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    requests.push({url,body:JSON.parse(options.body)});
+    return requests.length===1?Response.json({reply:'Try Saturn.'}):new Response('',{status:429});
+  });
+  const input={mode:'auto',text:'Which planet next?',signal:new AbortController().signal,
+    history:[{role:'user',content:'private'}],turns:[{role:'user',content:'I like rings'}],
+    context:{page:'desk-pixel',lastTopic:'Earth'}};
+  assert.equal((await robotReply(input)).reply,'Try Saturn.');
+  assert.equal(requests[0].url,'https://vlad-r2d2-chat.mereziko.workers.dev');
+  assert.deepEqual(requests[0].body.history,input.turns);
+  assert.equal(requests[0].body.context.page,'desk-pixel');
+  assert.equal((await robotReply(input)).source,'fallback');
+  for(const mode of ['device','guide'])assert.equal((await robotReply({...input,mode})).source,'fallback');
+  assert.equal(requests.length,2);
+  assert.equal(downloads,0);
 });
 
 test('Available browser AI runs automatically with recent history, no network or shared session',async t=>{
@@ -52,9 +64,9 @@ test('Available browser AI runs automatically with recent history, no network or
     }
   };
   const controller=new AbortController();
-  const input={prompt:'PIXEL',history:[{role:'assistant',content:'Welcome'},{role:'user',content:'I like planets'},{role:'assistant',content:'Which ones?'}],text:'Saturn',signal:controller.signal,progress:()=>{}};
-  assert.equal(await offlineReply(input),'Reply to Saturn');
+  const input={mode:'auto',turns:[],prompt:'PIXEL',history:[{role:'assistant',content:'Welcome'},{role:'user',content:'I like planets'},{role:'assistant',content:'Which ones?'}],text:'Saturn',signal:controller.signal,progress:()=>{}};
+  assert.deepEqual(await robotReply(input),{reply:'Reply to Saturn',source:'device'});
   assert.ok(destroyed);
   controller.abort();
-  await assert.rejects(offlineReply(input),{name:'AbortError'});
+  await assert.rejects(robotReply(input),{name:'AbortError'});
 });

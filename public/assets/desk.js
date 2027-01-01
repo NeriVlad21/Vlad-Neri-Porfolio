@@ -1,8 +1,7 @@
 import {interpret} from './crew.js?v=15';
 import {courses} from './orbit.js?v=11';
-import {fetchWorkerTurn} from './mascot.js';
+import {robotReply} from './robot-chat.js?v=16';
 import {interview,robotPrompt,negative,hypothetical,order} from './robot-guide.js?v=15';
-import {downloadNote,offlineReply,SetupError} from './local-ai.js?v=15';
 
 const gameNames=['Tic-Tac-Toe','Connect Four','2048','Asteroid Run','Memory','Reaction Time'];
 const stations = {
@@ -275,7 +274,7 @@ export function mountDesk(projects) {
       <button data-action="sound" aria-pressed="${prefs.sound}">Ambient audio</button>
       <button data-action="fullscreen">Fullscreen</button><button data-action="reset">Reset camera</button></div>`;
   }
-  // Only online turns after opt-in can enter worker history.
+  // Each robot keeps a separate online history, cleared when switching modes.
   const crew={mango:{},pixel:{}};
   const conversations={mango:[],pixel:[]};
   const friends={};
@@ -310,10 +309,11 @@ export function mountDesk(projects) {
 
     const memory=crew[key];
     content.innerHTML=`<div class="crew-link"><small>${mango?'VLD-01   /   HOST':'PIXEL   /   FLIGHT SYSTEMS'}</small>
-      <select aria-label="Robot reply mode" data-mode><option value="auto">Auto · offline AI</option><option value="guide">Guide only</option><option value="online">Online · cloud</option></select></div>
+      <select aria-label="Robot reply mode" data-mode><option value="auto">Auto · smart AI</option><option value="device">On device only</option><option value="guide">Guide only</option><option value="online">Online · cloud</option></select></div>
+      <p class="ai-note" role="status"></p>
       <div role="log" class="dialogue"></div>
       <form class="radio"><input aria-label="Message robot" maxlength="300" placeholder="Ask anything or give an order" required><button>Send</button><button type="button" data-stop hidden>Stop</button></form>
-      <p class="ai-note" role="status"></p>
+
       <div class="crew-controls">${['Wave','Dance','Left','Right','Dock','Patrol'].map(a=>'<button data-order="'+a.toLowerCase()+'">'+a+'</button>').join('')}</div>
       <div class="station-list">${buttons(mango?['games','profile','projects']:['games','projects','tech-stack','education','navigation'])}<button data-action="talk">${mango?'Any secrets?':'Run diagnostics'}</button></div>`;
     const log=content.querySelector('.dialogue'),form=content.querySelector('form');
@@ -322,27 +322,28 @@ export function mountDesk(projects) {
     const stop=form.querySelector('[data-stop]'),submit=form.querySelector('button');
     mode.value=memory.mode||'auto';
     const status=content.querySelector('.crew-link small'),standby=status.textContent;
-    let pending=0,controller,stream,timeout;
+    let pending=0,controller;
     function cancel(){
       pending++;
-      clearTimeout(timeout);
       controller?.abort();controller=null;
-      stream?.remove();stream=null;
       stop.hidden=true;submit.hidden=false;
       status.textContent=standby;
     }
     cleanup=cancel;
     function modeHint(){
-      note.textContent=mode.value==='online'?'New questions and recent online replies go to Vlad’s chat service.':
-        mode.value==='guide'?'Local portfolio answers and commands. No model download.':
-        memory.ready?'On-device AI · Messages stay on this device.':downloadNote;
+      note.textContent={
+        auto:'Uses built-in AI when ready. Otherwise Groq receives your question and recent online messages.',
+        online:'Groq receives your question and recent online messages.',
+        device:'Uses existing browser AI or the local guide. Messages stay on this device.',
+        guide:'Local portfolio answers and commands only. Messages stay on this device.'
+      }[mode.value];
     }
     modeHint();
     stop.onclick=()=>{cancel();modeHint();};
     mode.onchange=()=>{
       cancel();
       memory.mode=mode.value;
-      memory.online=mode.value==='online';
+      delete memory.proposal;
       memory.turns=[];
       memory.offer=null;
       modeHint();
@@ -386,7 +387,7 @@ export function mountDesk(projects) {
         delete friends[key];
         history.length=0;delete topics[key];log.replaceChildren();
         for(const name of Object.keys(memory))delete memory[name];
-        mode.value='auto';modeHint();
+        memory.mode=mode.value;modeHint();
         return 'Local log cleared.';
       }
       if(/^(no|nope|no thanks|never mind|stop|cancel|don.t|not now)[.!? ]*$/.test(q)){
@@ -496,66 +497,35 @@ export function mountDesk(projects) {
       if(reply){send(reply);return;}
       const current=()=>run===pending&&form.isConnected;
       const turns=memory.turns||[];
-      const local=mode.value==='auto';
-      const info={page:'desk-'+key,lastTopic:topics[key]?.title||routes[prefs.route],pendingOffer:memory.offer};
-      let result;
       scene?.command(key,'listen');
-      if(local||memory.online){
+      if(mode.value!=='guide'){
         stop.hidden=false;submit.hidden=true;
         status.textContent=stations[key]+' · Thinking…';
       }
-      if(local){
-        controller=new AbortController();
-        const {signal}=controller;
-        // Slow devices can keep generating while the visitor sees progress.
-        // Only time out when the operation stops making progress.
-        const heartbeat=()=>{
-          clearTimeout(timeout);
-          timeout=setTimeout(()=>controller?.abort(),150000);
-        };
-        heartbeat();
-        try{
-          const output=await offlineReply({
-            prompt:robotPrompt(key,projects,topics[key],routes[prefs.route],friends[key],text),
-            text,signal,
-            history:context.map(line=>({role:line.user?'user':'assistant',content:line.text})),
-            progress:line=>{
-              if(!current())return;
-              heartbeat();
-              note.textContent=line;
-              status.textContent=line.includes('%')?line:stations[key]+' · Thinking…';
-            },
-            partial:line=>{
-              if(!current()||!line)return;
-              heartbeat();
-              if(!stream)stream=send(line,false,false);
-              else stream.textContent=line;
-              log.scrollTop=log.scrollHeight;
-            }
-          });
-          if(!current())return;
-          result={reply:output,source:'device'};
-          memory.ready=true;
-          modeHint();
-        }catch(error){
-          if(!current())return;
-          memory.ready=false;
-          note.textContent='Offline guide active. '+(error instanceof SetupError?error.message:
-            signal.aborted?'AI timed out. Ask again to retry.':'Local AI could not start in this browser.');
-        }
+      controller=new AbortController();
+      let result;
+      try{
+        result=await robotReply({
+          mode:mode.value,text,turns,signal:controller.signal,
+          context:{page:'desk-'+key,lastTopic:topics[key]?.title||routes[prefs.route],pendingOffer:memory.offer},
+          prompt:robotPrompt(key,projects,topics[key],routes[prefs.route],friends[key],text),
+          history:context.map(line=>({role:line.user?'user':'assistant',content:line.text}))
+        });
+      }catch{
+        if(!current())return;
+        cancel();
+        note.textContent='Unable to reply. Please try again.';
+        return;
       }
-      if(!result)result=await fetchWorkerTurn(text,turns,{
-        ...(memory.online?{}:{apiUrl:''}),timeoutMs:8000,context:info
-      });
       if(!current())return;
       cancel();
       const line=result.reply.replace(/^\s*\*[^*]+\*\s*(Translation:\s*)?/i,'').replace(/\bVLD-1\b/g,stations[key]);
-      if(memory.online&&result.source==='api'){
+      if(result.source==='api'){
         memory.turns=[...turns,{role:'user',content:text},{role:'assistant',content:line.slice(0,300)}].slice(-8);
       }
       memory.offer=result.pendingOffer;
       scene?.command(key,mango?'wave':'listen');
-      send((memory.online&&result.source==='fallback'?'Local guide · ':'')+line);
+      send((mode.value!=='guide'&&result.source==='fallback'?'Local guide · ':'')+line);
     };
     for(const b of content.querySelectorAll('[data-order],[data-action=talk]'))b.onclick=()=>{
       cancel();modeHint();send(answer(b.dataset.order||'secret'));
